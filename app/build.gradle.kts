@@ -11,8 +11,8 @@ android {
         applicationId = "dev.wristrelay"
         minSdk = 32
         targetSdk = 36
-        versionCode = 17
-        versionName = "0.3.7"
+        versionCode = 18
+        versionName = "0.3.8"
     }
 
     compileOptions {
@@ -24,6 +24,7 @@ android {
 kotlin { jvmToolchain(17) }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation("androidx.annotation:annotation:1.9.1")
     implementation("io.reactivex.rxjava2:rxjava:2.2.21")
     implementation("io.reactivex.rxjava2:rxandroid:2.1.1")

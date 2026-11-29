@@ -432,9 +432,7 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
                 startOperation(result, Operation.SinglePulse)
             }
             "stopRing" -> {
-                // Never refused: the wearer is being buzzed right now. Only an active
-                // ring is stopped; a stray stop must not end a later, unrelated ring.
-                if (activeOperation is Operation.Ring) ringStopRequested = true
+                stopRing()
                 result.success(null)
             }
             "ring" -> {
@@ -467,6 +465,10 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
             }
             else -> result.notImplemented()
         }
+    }
+
+    internal fun stopRing() {
+        if (activeOperation is Operation.Ring) ringStopRequested = true
     }
 
     /** Reports permission failures of a passive stream as stream errors. */

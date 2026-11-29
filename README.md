@@ -32,6 +32,8 @@ You need Android **12L (API 32) or later**, Bluetooth, and **one Fitbit Air** al
 4. If background alerts are delayed, tap **Open Android battery settings** in the setup popup or in **Settings**. This opens Android’s **App info** page for FitBit AirV. Open **Battery** or **Battery usage** to manage background activity.
 5. Tap **Send test vibration**, then switch on the apps you want under **Allowed apps**. Use **Active now** to review apps with current notifications and change their switches.
 
+For incoming calls from an allowed app, the band pulses repeatedly while Android reports the call as ringing. The pulses stop when the call notification changes to an ongoing call or is removed. The repeated alert depends on how the phone or calling app reports incoming calls.
+
 The allowlist starts empty. **Relay notifications** pauses automatic alerts while keeping your app choices. **Allow all** enables every app in the regular list, including apps outside the active search.
 
 ## How it works
