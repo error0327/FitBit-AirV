@@ -451,7 +451,9 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
                         result.error("INVALID_DURATION", "A ring must last 1-300 seconds.", null)
                     else -> withBluetoothPermission(result) {
                         ringStopRequested = false
-                        startOperation(result, Operation.Ring(intensity, gapMillis, maxMillis, pulses))
+                        startOperation(result, Operation.Ring(intensity, gapMillis, maxMillis, pulses,
+                            if (call.argument<Boolean>("boundedRelay") == true)
+                                SystemClock.elapsedRealtime() + maxMillis else null))
                     }
                 }
             }
@@ -468,7 +470,15 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
     }
 
     internal fun stopRing() {
-        if (activeOperation is Operation.Ring) ringStopRequested = true
+        val ring = activeOperation as? Operation.Ring ?: return
+        ringStopRequested = true
+        if (ring.relayDeadline != null && !sessionStarted) {
+            handler.post {
+                if (activeOperation === ring && !sessionStarted) {
+                    finishError("RING_CANCELLED", "Incoming call ended.")
+                }
+            }
+        }
     }
 
     /** Reports permission failures of a passive stream as stream errors. */
@@ -600,7 +610,9 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
         sessionStarted = false
         handshakeAttempts = 0
         val deadline = Runnable {
-            if (activeOperation == Operation.ReadHeartRate) {
+            if (operation is Operation.Ring && operation.relayDeadline != null && !sessionStarted) {
+                finishError("RING_CONNECT_TIMEOUT", "Ring connection did not become ready.")
+            } else if (activeOperation == Operation.ReadHeartRate) {
                 finishError("HEART_RATE_TIMEOUT", if (heartRateSubscribed)
                     "Air accepted the heart-rate subscription but sent no measurements. Heart-rate sharing may be disabled or paused."
                 else "Heart-rate subscription was not acknowledged before the deadline.")
@@ -610,6 +622,7 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
         handler.postDelayed(deadline, when {
             operation == Operation.CaptureSecureEvents -> (secureCaptureSeconds + 15) * 1000L
             // A ring holds the session for as long as it pulses, by design.
+            operation is Operation.Ring && operation.relayDeadline != null -> 12_000L
             operation is Operation.Ring -> operation.maxMillis + OPERATION_TIMEOUT_MS
             else -> OPERATION_TIMEOUT_MS
         })
@@ -1086,6 +1099,16 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
                         sessionStarted = true
                         handshakeDeadline?.let(handler::removeCallbacks)
                         handshakeDeadline = null
+                        val ring = activeOperation as? Operation.Ring
+                        if (ring?.relayDeadline != null) {
+                            timeout?.let(handler::removeCallbacks)
+                            val ringTimeout = Runnable {
+                                finishError("TIMEOUT", "Fitbit Air ring operation timed out.")
+                            }
+                            timeout = ringTimeout
+                            handler.postDelayed(ringTimeout,
+                                (ring.relayDeadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L) + OPERATION_TIMEOUT_MS)
+                        }
                         runOperation(coap)
                     }
                 }
@@ -1386,7 +1409,7 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
      * that still has a link; a link lost mid-ring can leave `target` in place.
      */
     private fun runRing(coap: CoapEndpoint, operation: Operation.Ring) {
-        val until = SystemClock.elapsedRealtime() + operation.maxMillis
+        val until = operation.relayDeadline ?: (SystemClock.elapsedRealtime() + operation.maxMillis)
         var sent = 0
         var pulses = 0
         var dropsInARow = 0
@@ -1712,6 +1735,7 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
             val maxMillis: Long,
             /** Stop after this many pulses; null keeps going until stopped. */
             val pulses: Int?,
+            val relayDeadline: Long? = null,
         ) : Operation
     }
 }
