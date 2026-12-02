@@ -184,7 +184,7 @@ internal object Pulse {
                 transport = it
             }
             val command = if (call == null) MethodCall("tap", null)
-                else MethodCall("ring", mapOf("maxMillis" to
+                else MethodCall("ring", mapOf("boundedRelay" to true, "maxMillis" to
                     (requireNotNull(attempt).ringDeadline - SystemClock.elapsedRealtime())
                         .coerceIn(1L, 300_000L).toInt()))
             client.onMethodCall(command, object : MethodChannel.Result {
