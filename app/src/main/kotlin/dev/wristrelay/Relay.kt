@@ -46,6 +46,11 @@ internal fun hasBondedAir(context: Context): Boolean {
     }
 }
 
+internal fun isRetryableRingError(code: String) = code in setOf(
+    "BUSY", "TRACKER_BUSY", "HANDSHAKE_TIMEOUT", "GATT_CONNECT",
+    "GATT_DISCONNECTED", "GATT_DISCOVERY", "AIR_NO_REPLY", "RING_CONNECT_TIMEOUT",
+)
+
 internal object Pulse {
     private const val REST_MILLIS = 5_000L
     private const val EXPIRY_MILLIS = 25_000L
@@ -55,6 +60,7 @@ internal object Pulse {
     private val dispatch = Runnable { dispatchPending() }
     private val calls = RingingCalls()
     private var activeCall: RingingCalls.Call? = null
+    private var operationToken: Any? = null
     private var callContext: Context? = null
 
     var running = false
@@ -101,7 +107,7 @@ internal object Pulse {
     fun clearCalls() {
         calls.clear()
         callContext = null
-        stopEndedCall()
+        dispatchPending()
     }
 
     fun updateCallPreferences(context: Context) {
@@ -117,44 +123,58 @@ internal object Pulse {
 
     private fun dispatchPending() {
         handler.removeCallbacks(dispatch)
-        stopEndedCall()
-        if (running) return
-        callContext?.let { context ->
+        val context = callContext
+        if (context != null) {
             if (!Preferences.enabled(context) || !Preferences.hasAccess(context)) calls.clear()
             else calls.retainAllowed(Preferences.allowed(context))
-            val call = calls.takeNext()
-            if (call != null) {
-                send(context, call)
+        }
+        stopEndedCall()
+        if (running) return
+        val now = SystemClock.elapsedRealtime()
+        if (context != null) {
+            val attempt = calls.takeNext(now)
+            if (attempt != null) {
+                send(context, attempt)
                 return
             }
         }
-        val waiting = pending ?: return
-        val now = SystemClock.elapsedRealtime()
-        val delay = lastFinishedAt?.let { REST_MILLIS - (now - it) } ?: 0
-        if (delay > 0) {
-            handler.postDelayed(dispatch, delay)
-            return
+        var next = calls.nextRetryAt(now)
+        val waiting = pending
+        if (waiting != null) {
+            val expires = waiting.postedAt + EXPIRY_MILLIS
+            val ready = lastFinishedAt?.plus(REST_MILLIS) ?: now
+            if (now >= expires || !Preferences.enabled(waiting.context) ||
+                !Preferences.hasAccess(waiting.context) ||
+                waiting.packageName !in Preferences.allowed(waiting.context)) {
+                pending = null
+            } else if (now >= ready) {
+                pending = null
+                send(waiting.context)
+                return
+            } else {
+                val wake = minOf(ready, expires)
+                next = next?.let { minOf(it, wake) } ?: wake
+            }
         }
-        pending = null
-        if (now - waiting.postedAt < EXPIRY_MILLIS &&
-            Preferences.enabled(waiting.context) && Preferences.hasAccess(waiting.context) &&
-            waiting.packageName in Preferences.allowed(waiting.context)) {
-            send(waiting.context)
-        }
+        next?.let { handler.postDelayed(dispatch, (it - now).coerceAtLeast(0L)) }
     }
 
     fun send(context: Context) = send(context, null)
 
-    private fun send(context: Context, call: RingingCalls.Call?) {
+    private fun send(context: Context, attempt: RingingCalls.Attempt?) {
         if (running) return
+        val call = attempt?.call
         if (!hasBondedAir(context)) {
             status = "No paired Fitbit Air available"
             observer?.invoke()
-            if (call != null) handler.post(dispatch)
+            if (attempt != null) calls.finish(attempt, false, SystemClock.elapsedRealtime())
+            handler.post(dispatch)
             return
         }
         running = true
         activeCall = call
+        val token = Any()
+        operationToken = token
         status = if (call == null) "Sending vibration…" else "Relaying incoming call…"
         observer?.invoke()
         try {
@@ -164,30 +184,36 @@ internal object Pulse {
                 transport = it
             }
             val command = if (call == null) MethodCall("tap", null)
-                else MethodCall("ring", mapOf("maxMillis" to 300_000))
+                else MethodCall("ring", mapOf("maxMillis" to
+                    (requireNotNull(attempt).ringDeadline - SystemClock.elapsedRealtime())
+                        .coerceIn(1L, 300_000L).toInt()))
             client.onMethodCall(command, object : MethodChannel.Result {
                 override fun success(result: Any?) =
-                    finish(if (call == null) "Vibration sent" else "Call alert ended")
+                    finish(token, attempt, if (call == null) "Vibration sent" else "Call alert ended")
                 override fun error(code: String, message: String?, details: Any?) {
-                    finish(when (code) {
+                    finish(token, attempt, when (code) {
                         "TRACKER_BUSY", "HANDSHAKE_TIMEOUT" -> "Tracker busy or unavailable. Try after Google Health syncs."
                         "AIR_NOT_FOUND" -> "No paired Fitbit Air available"
                         else -> "Vibration could not be verified"
-                    })
+                    }, isRetryableRingError(code))
                 }
-                override fun notImplemented() = finish("Vibration unavailable")
+                override fun notImplemented() = finish(token, attempt, "Vibration unavailable")
             })
         } catch (_: RuntimeException) {
-            finish("Could not start the Bluetooth connection")
+            finish(token, attempt, "Could not start the Bluetooth connection")
         } catch (_: LinkageError) {
-            finish("Bluetooth transport unavailable on this device")
+            finish(token, attempt, "Bluetooth transport unavailable on this device")
         }
     }
 
-    private fun finish(message: String) {
+    private fun finish(token: Any, attempt: RingingCalls.Attempt?, message: String, retryable: Boolean = false) {
+        if (operationToken !== token) return
+        operationToken = null
+        val now = SystemClock.elapsedRealtime()
+        if (attempt != null) calls.finish(attempt, retryable, now)
         activeCall = null
         running = false
-        lastFinishedAt = SystemClock.elapsedRealtime()
+        lastFinishedAt = now
         status = message
         observer?.invoke()
         dispatchPending()
