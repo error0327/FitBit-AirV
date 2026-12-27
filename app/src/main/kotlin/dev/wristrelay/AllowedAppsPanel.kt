@@ -59,12 +59,13 @@ internal class AllowedAppsPanel(private val context: Context, private val ui: Da
     private val filters = ui.column().apply {
         addView(bulkButton, ui.stacked(10))
         addView(bulkHint, ui.stacked(6))
-        addView(ui.toggle("Active now", activeOnly) { checked ->
+        addView(ui.toggle(context.getString(R.string.show_active_notifications), activeOnly) { checked ->
             activeOnly = checked
             preferences.edit().putBoolean("active_notifications_filter", checked).apply()
             showApps()
         }, ui.stacked(4))
-        addView(search, ui.stacked(2))
+        addView(ui.label(context.getString(R.string.active_notifications_hint), 13, ui.muted))
+        addView(search, ui.stacked(10))
     }
 
     private val sections = ui.column().apply {

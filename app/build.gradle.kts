@@ -11,8 +11,8 @@ android {
         applicationId = "dev.wristrelay"
         minSdk = 32
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.4.2"
+        versionCode = 23
+        versionName = "0.4.3"
     }
 
     applicationVariants.all {

@@ -31,7 +31,7 @@ internal data class AppModes(val allowed: Set<String>, val important: Set<String
         if (mode == AlertMode.IMPORTANT) important + id else important - id,
     )
 
-    // Use the full profile list even when a search or Active now hides some apps.
+    // Use the full profile list even when search or the notification filter hides apps.
     fun bulkChange(tab: ProfileTab, installed: Set<String>): BulkChange? {
         val targets = tab.sources(installed, this, active = null).toSet()
         if (targets.isEmpty()) return null
