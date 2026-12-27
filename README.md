@@ -30,7 +30,7 @@ You need Android **12L (API 32) or later**, Bluetooth, and **one Fitbit Air** al
 2. Open FitBit AirV and allow **Nearby devices**.
 3. In the setup popup or **Settings**, enable **Notification access**. If Android restricts listener access for a sideloaded app, open FitBit AirV's Android **App info** and check the overflow menu for **Allow restricted settings**.
 4. For more reliable screen-off alerts, tap **Allow background use** and review Android’s battery exemption prompt. This may increase battery use. If Settings reports restricted background use, tap **Open App info** and choose **Battery → Unrestricted** where available. **Show relay status notification** is optional.
-5. Tap **Send test vibration**, then choose an alert mode beside each app. **Active now** filters both sections to apps with current notifications. Search by name, package, Personal or Work.
+5. Tap **Send test vibration**, then use **Personal** or **Work** to choose an alert mode beside each app. Both profiles keep relaying when you switch tabs. Search by name or package. **Active now** shows only apps with current notifications in the selected profile.
 
 ## Important apps
 
@@ -40,7 +40,9 @@ You need Android **12L (API 32) or later**, Bluetooth, and **one Fitbit Air** al
 
 Posts that overlap from the same important app and profile share one sequence. Dismiss the last notification to stop the sequence early. Changing the app to Normal or Off also stops it. Calls take priority over important alerts, which take priority over normal alerts. The band may deliver fewer than ten pulses if interrupted or unavailable.
 
-AirV runs in your personal profile. Choose each **Work** copy separately, even if the same package is installed in both profiles. Work apps start Off and **Allow all personal** leaves them unchanged. Work notification delivery depends on Android and the organization's [cross-profile notification policy](https://developer.android.com/reference/android/app/admin/DevicePolicyManager#setPermittedCrossProfileNotificationListeners(android.content.ComponentName,%20java.util.List)).
+Normal and Important apps can be enabled together. For example, personal Gmail can vibrate once while work Gmail vibrates ten times. While an important alert plays, each Normal app keeps its own pending alert. Multiple notifications from the same app and profile can share one vibration.
+
+AirV runs in your personal profile. Choose each **Work** copy separately, even if the same package is installed in both profiles. Work apps start Off and the Personal tab’s **Allow all** leaves them unchanged. Work notification delivery depends on Android and the organization's [cross-profile notification policy](https://developer.android.com/reference/android/app/admin/DevicePolicyManager#setPermittedCrossProfileNotificationListeners(android.content.ComponentName,%20java.util.List)).
 
 For incoming calls from an allowed app, the band pulses repeatedly while Android reports the call as ringing. The pulses stop when the call notification changes to an ongoing call or is removed. The repeated alert depends on how the phone or calling app reports incoming calls.
 

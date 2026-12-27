@@ -6,6 +6,15 @@ import io.flutter.plugin.common.MethodCall
 internal fun sourceId(packageName: String, workSerial: Long?): String =
     if (workSerial == null) packageName else "$workSerial:$packageName"
 
+internal enum class ProfileTab(val title: String) {
+    PERSONAL("Personal"), WORK("Work");
+
+    fun includes(id: String) = (':' in id) == (this == WORK)
+
+    fun sources(installed: Set<String>, modes: AppModes, active: Set<String>?): List<String> =
+        (active ?: (installed + modes.allowed)).filter(::includes)
+}
+
 internal enum class AlertMode(val title: String) {
     OFF("Off"), NORMAL("Normal"), IMPORTANT("Important")
 }
@@ -36,21 +45,21 @@ internal enum class Pattern {
     }
 }
 
-/** Bundle overlapping important posts from one app and profile, keeping dismissal per key. */
+/** Bundle overlapping posts from one app and profile, keeping dismissal per key. */
 internal class AlertQueue {
     class Alert(val source: String, val pattern: Pattern) {
         val posts = mutableMapOf<String, Long>()
     }
 
     private val important = linkedMapOf<String, Alert>()
-    private var normal: Alert? = null
+    private val normal = linkedMapOf<String, Alert>()
     var active: Alert? = null
         private set
 
     fun post(source: String, key: String, mode: AlertMode, now: Long) {
         val alert = when (mode) {
             AlertMode.OFF -> return
-            AlertMode.NORMAL -> Alert(source, Pattern.NORMAL).also { normal = it }
+            AlertMode.NORMAL -> normal.getOrPut(source) { Alert(source, Pattern.NORMAL) }
             AlertMode.IMPORTANT -> active?.takeIf { it.source == source && it.posts.isNotEmpty() }
                 ?: important.getOrPut(source) { Alert(source, Pattern.IMPORTANT) }
         }
@@ -60,31 +69,35 @@ internal class AlertQueue {
     fun remove(key: String) {
         active?.posts?.remove(key)
         important.values.removeAll { it.posts.remove(key) != null && it.posts.isEmpty() }
-        if (normal?.posts?.containsKey(key) == true) normal = null
+        normal.values.removeAll { it.posts.remove(key) != null && it.posts.isEmpty() }
     }
 
     fun retain(modes: AppModes) {
-        if (normal?.let { modes[it.source] != AlertMode.NORMAL } == true) normal = null
+        normal.keys.removeAll { modes[it] != AlertMode.NORMAL }
         important.keys.removeAll { modes[it] != AlertMode.IMPORTANT }
         active?.let { if (modes[it.source] != AlertMode.IMPORTANT) it.posts.clear() }
     }
 
     fun clear() {
-        normal = null
+        normal.clear()
         important.clear()
         active?.posts?.clear()
     }
 
     fun next(now: Long, allowNormal: Boolean): Alert? {
-        fun Alert.fresh() = posts.values.any { now - it < 25_000L }
-        important.values.removeAll { !it.fresh() }
+        fun Alert.expired(): Boolean {
+            posts.values.removeAll { now - it >= 25_000L }
+            return posts.isEmpty()
+        }
+        important.values.removeAll { it.expired() }
+        normal.values.removeAll { it.expired() }
         val first = important.keys.firstOrNull()
         if (first != null) return important.remove(first).also { active = it }
         if (!allowNormal) return null
-        return normal.also { normal = null }?.takeIf { it.fresh() }
+        return normal.keys.firstOrNull()?.let { normal.remove(it) }
     }
 
-    fun hasNormal() = normal != null
+    fun hasNormal() = normal.isNotEmpty()
     fun shouldStopImportant(calls: RingingCalls) = calls.waiting() || active?.posts?.isEmpty() == true
     fun finished() { active = null }
 }

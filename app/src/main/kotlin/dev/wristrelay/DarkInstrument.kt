@@ -83,6 +83,18 @@ internal class DarkInstrument(private val context: Context) {
             setOnClickListener { handler() }
         }
 
+    fun tab(title: String, handler: () -> Unit) = action(title, handler = handler).apply {
+        val selected = intArrayOf(android.R.attr.state_selected)
+        val base = StateListDrawable().apply {
+            addState(selected, shape(cyan, 12))
+            addState(intArrayOf(), shape(field, 12))
+        }
+        background = RippleDrawable(ColorStateList.valueOf(0x225BE5F3), base, shape(Color.WHITE, 12))
+        setTextColor(ColorStateList(arrayOf(selected, intArrayOf()), intArrayOf(surface, muted)))
+        setTypeface(typeface, Typeface.BOLD)
+        textSize = 16f
+    }
+
     fun toggle(title: CharSequence, selected: Boolean, onChange: (Boolean) -> Unit) =
         Switch(context).apply {
             text = title

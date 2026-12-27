@@ -13,6 +13,55 @@ class AlertModesTest {
     private val queue = AlertQueue()
     private val calls = RingingCalls()
 
+    @Test fun tabsSeparateInstalledSavedAndActiveCopiesWithoutChangingTheRelay() {
+        val modes = legacy.withMode(work, AlertMode.IMPORTANT)
+        val installed = setOf("camera", "11:camera")
+        val active = setOf(personal, work)
+        assertEquals(setOf("camera", personal), ProfileTab.PERSONAL.sources(installed, modes, null).toSet())
+        assertEquals(setOf("11:camera", work), ProfileTab.WORK.sources(installed, modes, null).toSet())
+        assertEquals(listOf(personal), ProfileTab.PERSONAL.sources(installed, modes, active))
+        assertEquals(listOf(work), ProfileTab.WORK.sources(installed, modes, active))
+        assertTrue(ProfileTab.WORK.sources(installed, modes, setOf(personal)).isEmpty())
+        assertEquals(AlertMode.NORMAL, modes[personal])
+        assertEquals(AlertMode.IMPORTANT, modes[work])
+    }
+
+    @Test fun separateNormalAppsBothGetATurnAfterAnImportantSequence() {
+        val modes = legacy.withMode(work, AlertMode.IMPORTANT).withMode("chat", AlertMode.NORMAL)
+        queue.post(work, "urgent", modes[work], 0)
+        assertEquals(Pattern.IMPORTANT, queue.next(0, true)?.pattern)
+        queue.post(personal, "mail", modes[personal], 1_000)
+        queue.post("chat", "msg1", modes["chat"], 2_000)
+        queue.post("chat", "msg2", modes["chat"], 3_000)
+        queue.retain(modes)
+        queue.finished()
+        assertEquals(personal, queue.next(12_000, true)?.source)
+        assertEquals("chat", queue.next(18_000, true)?.source)
+        assertNull(queue.next(18_001, true))
+    }
+
+    @Test fun normalAppSurvivesAnotherNormalDismissalDuringImportantAlert() {
+        val both = legacy.withMode(work, AlertMode.IMPORTANT).withMode("messages", AlertMode.NORMAL)
+        queue.post(work, "urgent", both[work], 0)
+        assertEquals(Pattern.IMPORTANT, queue.next(1, true)?.pattern)
+        queue.post(personal, "mail", both[personal], 100)
+        queue.post("messages", "chat", both["messages"], 200)
+        queue.remove("chat")
+        queue.retain(both)
+        queue.finished()
+        assertEquals(personal, queue.next(8_000, true)?.source)
+    }
+
+    @Test fun choosingImportantKeepsNormalAppsInBothProfiles() {
+        val modes = legacy.withMode(work, AlertMode.NORMAL)
+            .withMode("messages", AlertMode.IMPORTANT)
+            .withMode("calendar", AlertMode.NORMAL)
+        assertEquals(AlertMode.NORMAL, modes[personal])
+        assertEquals(AlertMode.NORMAL, modes[work])
+        assertEquals(AlertMode.NORMAL, modes["calendar"])
+        assertEquals(AlertMode.IMPORTANT, modes["messages"])
+    }
+
     @Test fun legacySelectionsOnlyEnablePersonalAndWorkSerialIsNotReused() {
         assertEquals(AlertMode.NORMAL, legacy[personal])
         assertEquals(AlertMode.OFF, legacy[work])
