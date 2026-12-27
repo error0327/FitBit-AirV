@@ -2,6 +2,7 @@ package dev.wristrelay
 
 import android.Manifest
 import android.app.Notification
+import android.app.Application
 import android.app.NotificationManager
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
@@ -11,22 +12,24 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
-import android.os.Process
 import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import dev.airpulse.fitbit_air.FitbitAirPlugin
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.BinaryMessenger
-import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
 internal object Preferences {
     fun store(context: Context) = context.getSharedPreferences("wrist_relay", Context.MODE_PRIVATE)
     fun enabled(context: Context) = store(context).getBoolean("enabled", true)
-    fun allowed(context: Context): Set<String> = store(context).getStringSet("allowed_apps", emptySet()).orEmpty()
-    fun setAllowed(context: Context, apps: Set<String>) {
-        store(context).edit().putStringSet("allowed_apps", apps).apply()
+    fun modes(context: Context) = store(context).let {
+        AppModes(it.getStringSet("allowed_apps", emptySet()).orEmpty(),
+            it.getStringSet("important_apps", emptySet()).orEmpty())
+    }
+    fun setModes(context: Context, modes: AppModes) {
+        store(context).edit().putStringSet("allowed_apps", modes.allowed)
+            .putStringSet("important_apps", modes.important).apply()
     }
     fun hasAccess(context: Context) = context.getSystemService(NotificationManager::class.java)
         .isNotificationListenerAccessGranted(ComponentName(context, RelayListener::class.java))
@@ -48,17 +51,16 @@ internal fun hasBondedAir(context: Context): Boolean {
 
 internal object Pulse {
     private const val REST_MILLIS = 5_000L
-    private const val EXPIRY_MILLIS = 25_000L
-    private data class Pending(val context: Context, val packageName: String, val postedAt: Long)
     private val handler = Handler(Looper.getMainLooper())
-    private var pending: Pending? = null
+    private val queue = AlertQueue()
     private val dispatch = Runnable { dispatchPending() }
     private val calls = RingingCalls()
     private var activeCall: RingingCalls.Call? = null
-    private var callContext: Context? = null
-
-    var running = false
-        private set
+    private var app: Application? = null
+    private var pattern: Pattern? = null
+    private var stopping = false
+    val running get() = pattern != null
+    val previewing get() = pattern == Pattern.IMPORTANT && queue.active == null
     var status: String? = null
         private set
     private var lastFinishedAt: Long? = null
@@ -69,93 +71,116 @@ internal object Pulse {
         observer = callback
     }
 
-    fun enqueue(context: Context, packageName: String) {
-        pending = Pending(context.applicationContext, packageName, SystemClock.elapsedRealtime())
+    fun enqueue(context: Context, source: String, key: String) {
+        val mode = Preferences.modes(context)[source]
+        if (mode == AlertMode.OFF) return
+        app = context.applicationContext as Application
+        queue.post(source, key, mode, SystemClock.elapsedRealtime())
         dispatchPending()
     }
 
-    fun updateCall(sbn: StatusBarNotification, context: Context): Boolean {
+    fun updateCall(sbn: StatusBarNotification, context: Context, source: String): Boolean {
         val notification = sbn.notification
-        // This extra is emitted by CallStyle on Android 12+ and became public in API 34.
         val ringing = isRingingCall(
             isCall = notification.category == Notification.CATEGORY_CALL,
             callType = notification.extras?.getInt("android.callType") ?: 0,
             hasFullScreenIntent = notification.fullScreenIntent != null,
         )
-        if (!ringing) return removeCall(sbn.key)
-        if (Preferences.enabled(context) && Preferences.hasAccess(context) &&
-            sbn.packageName in Preferences.allowed(context)) {
-            callContext = context.applicationContext
-            calls.update(sbn.key, sbn.packageName, true)
+        if (!ringing) {
+            if (!calls.remove(sbn.key)) return false
             dispatchPending()
+            return true
         }
-        return true
-    }
-
-    fun removeCall(key: String): Boolean {
-        if (!calls.remove(key)) return false
+        queue.remove(sbn.key)
+        if (Preferences.enabled(context) && Preferences.hasAccess(context) &&
+            source in Preferences.modes(context).allowed) {
+            app = context.applicationContext as Application
+            calls.update(sbn.key, source, true)
+        }
         dispatchPending()
         return true
     }
 
-    fun clearCalls() {
+    fun remove(key: String) {
+        calls.remove(key)
+        queue.remove(key)
+        dispatchPending()
+    }
+
+    fun clear() {
         calls.clear()
-        callContext = null
-        stopEndedCall()
-    }
-
-    fun updateCallPreferences(context: Context) {
-        if (Preferences.enabled(context)) calls.retainAllowed(Preferences.allowed(context))
-        else calls.clear()
+        queue.clear()
+        app = null
         dispatchPending()
     }
 
-    private fun stopEndedCall() {
-        val call = activeCall ?: return
-        if (!calls.isRinging(call)) transport?.stopRing()
+    fun preferencesChanged(context: Context) {
+        if (!Preferences.enabled(context)) {
+            clear()
+            if (previewing) stopRing()
+        } else dispatchPending()
+    }
+
+    fun preview(context: Context) {
+        if (previewing) stopRing()
+        else if (!running) send(context, Pattern.IMPORTANT)
+    }
+
+    private fun stopRing() {
+        if (stopping) return
+        stopping = true
+        transport?.stopRing()
     }
 
     private fun dispatchPending() {
         handler.removeCallbacks(dispatch)
-        stopEndedCall()
-        if (running) return
-        callContext?.let { context ->
-            if (!Preferences.enabled(context) || !Preferences.hasAccess(context)) calls.clear()
-            else calls.retainAllowed(Preferences.allowed(context))
-            val call = calls.takeNext()
-            if (call != null) {
-                send(context, call)
-                return
+        val context = app
+        if (context != null) {
+            if (!Preferences.enabled(context) || !Preferences.hasAccess(context)) {
+                queue.clear()
+                calls.clear()
+            } else {
+                val modes = Preferences.modes(context)
+                calls.retainAllowed(modes.allowed)
+                queue.retain(modes)
             }
         }
-        val waiting = pending ?: return
+        if (activeCall?.let { !calls.isRinging(it) } == true ||
+            (pattern == Pattern.IMPORTANT && queue.shouldStopImportant(calls))) {
+            stopRing()
+        }
+        if (running || context == null) return
+        val call = calls.takeNext()
+        if (call != null) {
+            activeCall = call
+            send(context, Pattern.CALL)
+            return
+        }
         val now = SystemClock.elapsedRealtime()
         val delay = lastFinishedAt?.let { REST_MILLIS - (now - it) } ?: 0
-        if (delay > 0) {
-            handler.postDelayed(dispatch, delay)
-            return
-        }
-        pending = null
-        if (now - waiting.postedAt < EXPIRY_MILLIS &&
-            Preferences.enabled(waiting.context) && Preferences.hasAccess(waiting.context) &&
-            waiting.packageName in Preferences.allowed(waiting.context)) {
-            send(waiting.context)
-        }
+        val alert = queue.next(now, allowNormal = delay <= 0)
+        if (alert != null) send(context, alert.pattern)
+        else if (queue.hasNormal()) handler.postDelayed(dispatch, delay)
     }
 
-    fun send(context: Context) = send(context, null)
+    fun send(context: Context) = send(context, Pattern.NORMAL)
 
-    private fun send(context: Context, call: RingingCalls.Call?) {
+    private fun send(context: Context, requested: Pattern) {
         if (running) return
         if (!hasBondedAir(context)) {
+            activeCall = null
+            queue.finished()
             status = "No paired Fitbit Air available"
             observer?.invoke()
-            if (call != null) handler.post(dispatch)
+            handler.post(dispatch)
             return
         }
-        running = true
-        activeCall = call
-        status = if (call == null) "Sending vibration…" else "Relaying incoming call…"
+        pattern = requested
+        status = when (requested) {
+            Pattern.NORMAL -> "Sending vibration…"
+            Pattern.IMPORTANT -> "Sending 10 vibrations…"
+            Pattern.CALL -> "Relaying incoming call…"
+        }
         observer?.invoke()
         try {
             val client = transport ?: FitbitAirPlugin().also {
@@ -163,11 +188,17 @@ internal object Pulse {
                 it.onAttachedToEngine(FlutterPlugin.FlutterPluginBinding(context.applicationContext, messenger))
                 transport = it
             }
-            val command = if (call == null) MethodCall("tap", null)
-                else MethodCall("ring", mapOf("maxMillis" to 300_000))
-            client.onMethodCall(command, object : MethodChannel.Result {
-                override fun success(result: Any?) =
-                    finish(if (call == null) "Vibration sent" else "Call alert ended")
+            client.onMethodCall(requested.command(), object : MethodChannel.Result {
+                override fun success(result: Any?) {
+                    val pulses = (result as? Map<*, *>)?.get("pulses") as? Int
+                    finish(when {
+                        stopping -> "Alert stopped"
+                        requested == Pattern.CALL -> "Call alert ended"
+                        requested == Pattern.NORMAL -> "Vibration sent"
+                        pulses == null -> "Vibrations could not be verified"
+                        else -> "$pulses of $IMPORTANT_PULSES vibrations confirmed"
+                    })
+                }
                 override fun error(code: String, message: String?, details: Any?) {
                     finish(when (code) {
                         "TRACKER_BUSY", "HANDSHAKE_TIMEOUT" -> "Tracker busy or unavailable. Try after Google Health syncs."
@@ -186,7 +217,9 @@ internal object Pulse {
 
     private fun finish(message: String) {
         activeCall = null
-        running = false
+        pattern = null
+        stopping = false
+        queue.finished()
         lastFinishedAt = SystemClock.elapsedRealtime()
         status = message
         observer?.invoke()
@@ -195,26 +228,28 @@ internal object Pulse {
 }
 
 class RelayListener : NotificationListenerService() {
+    private val profiles by lazy { AppProfiles(this) }
     private val seen = LinkedHashMap<String, Long>()
     private val relayPreferences by lazy { Preferences.store(this) }
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == "enabled" || key == "allowed_apps" || key == null) {
-            Pulse.updateCallPreferences(this)
+        if (key == "enabled" || key == "allowed_apps" || key == "important_apps" || key == null) {
+            Pulse.preferencesChanged(this)
         }
     }
 
     override fun onListenerConnected() {
         seen.clear()
-        Pulse.clearCalls()
+        Pulse.clear()
         relayPreferences.registerOnSharedPreferenceChangeListener(preferenceListener)
-        val current = activeNotifications.orEmpty().filter { it.user == Process.myUserHandle() }
-        current.forEach { remember(it) }
-        ActiveNotificationApps.connect(current
-            .filter { it.packageName != packageName && !it.isGroupSummary() }
-            .associate { it.key to it.packageName })
+        val current = activeNotifications.orEmpty().mapNotNull { sbn ->
+            if (sbn.packageName == packageName || sbn.isGroupSummary()) return@mapNotNull null
+            val profile = profiles.resolve(sbn.user) ?: return@mapNotNull null
+            remember(sbn)
+            sbn to profile.id(sbn.packageName)
+        }
+        ActiveNotificationApps.connect(current.associate { (sbn, source) -> sbn.key to source })
         RelayBackground.listenerChanged(this, connected = true)
-        current.filter { it.packageName != packageName && !it.isGroupSummary() }
-            .forEach { Pulse.updateCall(it, this) }
+        current.forEach { (sbn, source) -> Pulse.updateCall(sbn, this, source) }
     }
 
     override fun onListenerDisconnected() {
@@ -228,21 +263,22 @@ class RelayListener : NotificationListenerService() {
 
     private fun disconnect() {
         relayPreferences.unregisterOnSharedPreferenceChangeListener(preferenceListener)
-        Pulse.clearCalls()
+        Pulse.clear()
         ActiveNotificationApps.disconnect()
         RelayBackground.listenerChanged(this, connected = false)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (sbn.user != Process.myUserHandle() || sbn.packageName == packageName) return
+        if (sbn.packageName == packageName) return
+        val source = profiles.resolve(sbn.user)?.id(sbn.packageName) ?: return
         val notification = sbn.notification
         if (sbn.isGroupSummary()) {
-            Pulse.removeCall(sbn.key)
+            Pulse.remove(sbn.key)
             ActiveNotificationApps.remove(sbn.key)
             return
         }
-        ActiveNotificationApps.post(sbn.key, sbn.packageName)
-        if (Pulse.updateCall(sbn, this)) {
+        ActiveNotificationApps.post(sbn.key, source)
+        if (Pulse.updateCall(sbn, this, source)) {
             remember(sbn)
             return
         }
@@ -252,13 +288,12 @@ class RelayListener : NotificationListenerService() {
         if (previous == sbn.postTime || (previous != null &&
             notification.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)) return
         if (!Preferences.enabled(this) || !Preferences.hasAccess(this)) return
-        if (sbn.packageName in Preferences.allowed(this)) Pulse.enqueue(this, sbn.packageName)
+        Pulse.enqueue(this, source, sbn.key)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        if (sbn.user != Process.myUserHandle()) return
         seen.remove(sbn.key)
-        Pulse.removeCall(sbn.key)
+        Pulse.remove(sbn.key)
         ActiveNotificationApps.remove(sbn.key)
     }
 

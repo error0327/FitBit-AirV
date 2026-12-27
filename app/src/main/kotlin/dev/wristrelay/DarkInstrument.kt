@@ -22,6 +22,7 @@ internal class DarkInstrument(private val context: Context) {
     val ink = color(R.color.vib_ink)
     val muted = color(R.color.vib_muted)
     val cyan = color(R.color.vib_cyan)
+    val amber = color(R.color.vib_amber)
     private val surface = color(R.color.vib_surface)
     private val field = color(R.color.vib_field)
     private val divider = color(R.color.vib_divider)
@@ -58,7 +59,7 @@ internal class DarkInstrument(private val context: Context) {
             if (bold) setTypeface(typeface, Typeface.BOLD)
         }
 
-    fun action(title: CharSequence, outlined: Boolean = false, handler: () -> Unit) =
+    fun action(title: CharSequence, outlined: Boolean = false, tint: Int = cyan, handler: () -> Unit) =
         Button(context).apply {
             text = title
             textSize = 14f
@@ -68,8 +69,12 @@ internal class DarkInstrument(private val context: Context) {
             minWidth = 0
             letterSpacing = 0.01f
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            setTextColor(states(cyan, cyan, disabled))
-            val background = if (outlined) Color.TRANSPARENT else field
+            setTextColor(states(tint, tint, disabled))
+            val background = when {
+                outlined -> Color.TRANSPARENT
+                tint == amber -> color(R.color.vib_amber_field)
+                else -> field
+            }
             val base = StateListDrawable().apply {
                 addState(intArrayOf(-android.R.attr.state_enabled), shape(background, 12, if (outlined) divider else null))
                 addState(intArrayOf(), shape(background, 12, cyan.takeIf { outlined }))

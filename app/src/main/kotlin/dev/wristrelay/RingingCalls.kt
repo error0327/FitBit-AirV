@@ -10,14 +10,14 @@ internal fun isRingingCall(isCall: Boolean, callType: Int, hasFullScreenIntent: 
 
 /** Tracks one alert per ringing notification, including updates that reuse its key. */
 internal class RingingCalls {
-    class Call(val key: String, val packageName: String) {
+    class Call(val key: String, val source: String) {
         var started = false
     }
 
     private val calls = LinkedHashMap<String, Call>()
 
-    fun update(key: String, packageName: String, ringing: Boolean) {
-        if (ringing) calls.getOrPut(key) { Call(key, packageName) }
+    fun update(key: String, source: String, ringing: Boolean) {
+        if (ringing) calls.getOrPut(key) { Call(key, source) }
         else remove(key)
     }
 
@@ -25,10 +25,12 @@ internal class RingingCalls {
 
     fun takeNext(): Call? = calls.values.firstOrNull { !it.started }?.also { it.started = true }
 
+    fun waiting() = calls.values.any { !it.started }
+
     fun isRinging(call: Call) = calls[call.key] === call
 
     fun retainAllowed(allowed: Set<String>) {
-        calls.values.removeAll { it.packageName !in allowed }
+        calls.values.removeAll { it.source !in allowed }
     }
 
     fun clear() = calls.clear()

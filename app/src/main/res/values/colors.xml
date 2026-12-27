@@ -8,4 +8,6 @@
     <color name="vib_disabled">#89939F</color>
     <color name="vib_track_off">#535B67</color>
     <color name="vib_cyan">#5BE5F3</color>
+    <color name="vib_amber">#FFCA71</color>
+    <color name="vib_amber_field">#3D3429</color>
 </resources>

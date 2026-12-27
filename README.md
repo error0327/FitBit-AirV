@@ -30,11 +30,21 @@ You need Android **12L (API 32) or later**, Bluetooth, and **one Fitbit Air** al
 2. Open FitBit AirV and allow **Nearby devices**.
 3. In the setup popup or **Settings**, enable **Notification access**. If Android restricts listener access for a sideloaded app, open FitBit AirV's Android **App info** and check the overflow menu for **Allow restricted settings**.
 4. For more reliable screen-off alerts, tap **Allow background use** and review Android’s battery exemption prompt. This may increase battery use. If Settings reports restricted background use, tap **Open App info** and choose **Battery → Unrestricted** where available. **Show relay status notification** is optional.
-5. Tap **Send test vibration**, then switch on the apps you want under **Allowed apps**. Use **Active now** to review apps with current notifications and change their switches.
+5. Tap **Send test vibration**, then choose an alert mode beside each app. **Active now** filters both sections to apps with current notifications. Search by name, package, Personal or Work.
+
+## Important apps
+
+- **Off** skips alerts. New apps start here.
+- **Normal** sends one vibration. Apps selected before upgrading stay Normal in Personal.
+- **Important** moves the app to the top section and requests 10 vibrations with 700 ms gaps at the band's current strength. Use **Preview** to try the pattern on a paired Fitbit Air and **Stop** to end the preview.
+
+Posts that overlap from the same important app and profile share one sequence. Dismiss the last notification to stop the sequence early. Changing the app to Normal or Off also stops it. Calls take priority over important alerts, which take priority over normal alerts. The band may deliver fewer than ten pulses if interrupted or unavailable.
+
+AirV runs in your personal profile. Choose each **Work** copy separately, even if the same package is installed in both profiles. Work apps start Off and **Allow all personal** leaves them unchanged. Work notification delivery depends on Android and the organization's [cross-profile notification policy](https://developer.android.com/reference/android/app/admin/DevicePolicyManager#setPermittedCrossProfileNotificationListeners(android.content.ComponentName,%20java.util.List)).
 
 For incoming calls from an allowed app, the band pulses repeatedly while Android reports the call as ringing. The pulses stop when the call notification changes to an ongoing call or is removed. The repeated alert depends on how the phone or calling app reports incoming calls.
 
-The allowlist starts empty. **Relay notifications** pauses automatic alerts while keeping your app choices. **Allow all** enables every app in the regular list, including apps outside the active search.
+The allowlist starts empty. **Relay notifications** pauses automatic alerts while keeping your app choices. **Allow all** enables all listed personal apps, including those outside the active search, and keeps existing Important selections.
 
 ## Background alerts
 
@@ -44,7 +54,7 @@ Check **Settings** for **Listener connected** and **Service running**. These ind
 
 ## How it works
 
-- FitBit AirV checks the source app and basic Android notification flags. Notification text stays unread. The APK has no internet permission, and your allowlist stays on your phone.
+- FitBit AirV checks the source app, Android profile and basic notification flags. Notification text stays unread. The APK has no internet permission, and your allowlist stays on your phone.
 - The app sends a short pulse over the tracker’s Bluetooth connection using the intensity set on the Fitbit Air. It reads back the intensity after the write.
 - The tracker shares its connection with Google Health. FitBit AirV waits for a quiet period and can skip an alert if the tracker is busy or unavailable. Notification bursts can be combined, and stale requests expire.
 

@@ -133,6 +133,7 @@ class MainActivity : Activity() {
         val paired = hasBondedAir(this)
         bluetooth.visibility = if (nearby) View.GONE else View.VISIBLE
         test.isEnabled = paired && !Pulse.running
+        allowedApps.updatePreview(paired)
         trackerStatus.text = when {
             paired -> "Paired"
             !nearby -> "Nearby devices access required"
