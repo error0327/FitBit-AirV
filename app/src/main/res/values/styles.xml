@@ -1,6 +1,10 @@
 <resources>
     <string name="app_name">FitBit AirV</string>
     <string name="normal_count">%1$d enabled · 1 vibration</string>
+    <string name="allow_all">Allow all · 1 vibration</string>
+    <string name="disable_all">Disable all</string>
+    <string name="allow_all_hint">All %1$s apps set to Off will switch to Normal. Important apps keep 10 vibrations.</string>
+    <string name="disable_all_hint">Turns off all %1$s apps, including Important apps.</string>
     <string name="notification_access_description">Lets %1$s recognize alerts from the apps you allow and relay them to your band.</string>
     <string name="battery_settings_description">Allow %1$s to work while the screen is off. This may use more battery. If Android limits background use, open App info → Battery and choose Unrestricted.</string>
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">

@@ -30,7 +30,21 @@ internal data class AppModes(val allowed: Set<String>, val important: Set<String
         if (mode == AlertMode.OFF) allowed - id else allowed + id,
         if (mode == AlertMode.IMPORTANT) important + id else important - id,
     )
+
+    // Use the full profile list even when a search or Active now hides some apps.
+    fun bulkChange(tab: ProfileTab, installed: Set<String>): BulkChange? {
+        val targets = tab.sources(installed, this, active = null).toSet()
+        if (targets.isEmpty()) return null
+        val off = targets - allowed
+        return if (off.isEmpty()) {
+            BulkChange(disable = true, AppModes(allowed - targets, important - targets))
+        } else {
+            BulkChange(disable = false, AppModes(allowed + off, important - off))
+        }
+    }
 }
+
+internal data class BulkChange(val disable: Boolean, val modes: AppModes)
 
 internal const val IMPORTANT_PULSES = 10
 internal const val PULSE_GAP_MS = 700

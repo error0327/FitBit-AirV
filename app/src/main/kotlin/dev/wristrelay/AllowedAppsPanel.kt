@@ -40,23 +40,25 @@ internal class AllowedAppsPanel(private val context: Context, private val ui: Da
     }
     private var activeOnly = preferences.getBoolean("active_notifications_filter", false)
     private val preview = ui.action("Preview", tint = ui.amber) { Pulse.preview(context) }
-    private val allowAll = ui.action("Allow all") {
-        val current = Preferences.modes(context)
-        val personal = installed.keys.filter(ProfileTab.PERSONAL::includes)
-        Preferences.setModes(context, current.copy(allowed = current.allowed + personal))
+    private val bulkHint = ui.label("", 13, ui.muted)
+    private val bulkButton = ui.action("") {
+        val change = Preferences.modes(context).bulkChange(tab, installed.keys) ?: return@action
+        Preferences.setModes(context, change.modes)
         showApps()
     }
 
-    private fun heading(title: String, detail: View, action: View) = ui.row().apply {
+    private fun heading(title: String, detail: View, action: View? = null) = ui.row().apply {
         val titles = ui.column()
         titles.addView(ui.label(title, 22, bold = true).apply { isAccessibilityHeading = true })
         titles.addView(detail)
         addView(titles, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = ui.dp(8) })
-        addView(action)
+        if (action != null) addView(action)
     }
 
     private val search = searchField()
     private val filters = ui.column().apply {
+        addView(bulkButton, ui.stacked(10))
+        addView(bulkHint, ui.stacked(6))
         addView(ui.toggle("Active now", activeOnly) { checked ->
             activeOnly = checked
             preferences.edit().putBoolean("active_notifications_filter", checked).apply()
@@ -82,7 +84,7 @@ internal class AllowedAppsPanel(private val context: Context, private val ui: Da
             addView(importantRows)
         })
         addView(ui.card().apply {
-            addView(heading("Normal apps", count, allowAll))
+            addView(heading("Normal apps", count))
             addView(normalRows, ui.stacked(8))
         }, ui.stacked(14))
         addView(ui.card().apply {
@@ -173,8 +175,12 @@ internal class AllowedAppsPanel(private val context: Context, private val ui: Da
         val modes = Preferences.modes(context)
         val normalCount = modes.allowed.count { tab.includes(it) && modes[it] == AlertMode.NORMAL }
         count.text = context.getString(R.string.normal_count, normalCount)
-        allowAll.visibility = if (tab == ProfileTab.PERSONAL) View.VISIBLE else View.GONE
-        allowAll.isEnabled = installed.values.any { !it.work && modes[it.id] == AlertMode.OFF }
+        val change = modes.bulkChange(tab, installed.keys)
+        val disable = change?.disable == true
+        bulkButton.isEnabled = change != null
+        bulkButton.setText(if (disable) R.string.disable_all else R.string.allow_all)
+        bulkHint.visibility = if (change == null) View.GONE else View.VISIBLE
+        bulkHint.text = context.getString(if (disable) R.string.disable_all_hint else R.string.allow_all_hint, tab.title)
         val hasAccess = activeOnly && Preferences.hasAccess(context)
         val active = if (hasAccess) ActiveNotificationApps.counts else null
         val ids = tab.sources(installed.keys, modes, if (activeOnly) active.orEmpty().keys else null)

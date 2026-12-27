@@ -13,6 +13,37 @@ class AlertModesTest {
     private val queue = AlertQueue()
     private val calls = RingingCalls()
 
+    @Test fun allowAllEnablesOnePulsePreservesImportantThenDisablesTheWholeTab() {
+        val installed = setOf(personal, work, "calendar", "chat")
+        val initial = legacy.withMode("chat", AlertMode.IMPORTANT)
+            .withMode(work, AlertMode.IMPORTANT)
+            .withMode("notification.only", AlertMode.NORMAL)
+        val allow = requireNotNull(initial.bulkChange(ProfileTab.PERSONAL, installed))
+        assertFalse(allow.disable)
+        assertEquals(AlertMode.NORMAL, allow.modes[personal])
+        assertEquals(AlertMode.NORMAL, allow.modes["calendar"])
+        assertEquals(AlertMode.IMPORTANT, allow.modes["chat"])
+        val disable = requireNotNull(allow.modes.bulkChange(ProfileTab.PERSONAL, installed))
+        assertTrue(disable.disable)
+        assertEquals(AppModes(setOf(work), setOf(work)), disable.modes)
+        val again = requireNotNull(disable.modes.bulkChange(ProfileTab.PERSONAL, installed))
+        assertFalse(again.disable)
+        assertEquals(AlertMode.NORMAL, again.modes["chat"])
+        assertEquals(AlertMode.IMPORTANT, again.modes[work])
+    }
+
+    @Test fun workBulkActionIsIndependentAndReactsToIndividualModeChanges() {
+        val installed = setOf(personal, work)
+        val initial = legacy.withMode(work, AlertMode.IMPORTANT)
+        val disable = requireNotNull(initial.bulkChange(ProfileTab.WORK, installed))
+        assertTrue(disable.disable)
+        assertEquals(legacy, disable.modes)
+        val allow = requireNotNull(initial.withMode(work, AlertMode.OFF).bulkChange(ProfileTab.WORK, installed))
+        assertFalse(allow.disable)
+        assertEquals(legacy.withMode(work, AlertMode.NORMAL), allow.modes)
+        assertNull(legacy.bulkChange(ProfileTab.WORK, setOf(personal)))
+    }
+
     @Test fun tabsSeparateInstalledSavedAndActiveCopiesWithoutChangingTheRelay() {
         val modes = legacy.withMode(work, AlertMode.IMPORTANT)
         val installed = setOf("camera", "11:camera")

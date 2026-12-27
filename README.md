@@ -46,7 +46,7 @@ AirV runs in your personal profile. Choose each **Work** copy separately, even i
 
 For incoming calls from an allowed app, the band pulses repeatedly while Android reports the call as ringing. The pulses stop when the call notification changes to an ongoing call or is removed. The repeated alert depends on how the phone or calling app reports incoming calls.
 
-The allowlist starts empty. **Relay notifications** pauses automatic alerts while keeping your app choices. **Allow all** enables all listed personal apps, including those outside the active search, and keeps existing Important selections.
+The allowlist starts empty. **Allow all · 1 vibration** switches Off apps to Normal in the selected profile. Important apps keep their ten vibrations. When all apps are enabled, the button becomes **Disable all**, which turns off both Normal and Important apps in that profile. Both actions cover the full app list even when search or **Active now** hides some apps. To pause alerts without losing your selections, turn off **Relay notifications**.
 
 ## Background alerts
 
