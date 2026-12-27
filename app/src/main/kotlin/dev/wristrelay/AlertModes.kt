@@ -11,8 +11,8 @@ internal enum class ProfileTab(val title: String) {
 
     fun includes(id: String) = (':' in id) == (this == WORK)
 
-    fun sources(installed: Set<String>, modes: AppModes, active: Set<String>?): List<String> =
-        (active ?: (installed + modes.allowed)).filter(::includes)
+    fun sources(installed: Set<String>, modes: AppModes): Set<String> =
+        (installed + modes.allowed).filterTo(mutableSetOf(), ::includes)
 }
 
 internal enum class AlertMode(val title: String) {
@@ -31,9 +31,9 @@ internal data class AppModes(val allowed: Set<String>, val important: Set<String
         if (mode == AlertMode.IMPORTANT) important + id else important - id,
     )
 
-    // Use the full profile list even when search or the notification filter hides apps.
+    // Use the full profile list even when search hides apps.
     fun bulkChange(tab: ProfileTab, installed: Set<String>): BulkChange? {
-        val targets = tab.sources(installed, this, active = null).toSet()
+        val targets = tab.sources(installed, this)
         if (targets.isEmpty()) return null
         val off = targets - allowed
         return if (off.isEmpty()) {
@@ -45,6 +45,22 @@ internal data class AppModes(val allowed: Set<String>, val important: Set<String
 }
 
 internal data class BulkChange(val disable: Boolean, val modes: AppModes)
+
+// Only individual activations get a position. Bulk and legacy selections keep label order.
+internal class AppOrder(recent: List<String>) {
+    private val rank = recent.withIndex().associate { it.value to it.index }
+
+    fun updated(modes: AppModes, activated: String?): List<String> = buildList {
+        if (activated != null) add(activated)
+        addAll(rank.keys.filter { it in modes.allowed && it != activated })
+    }
+
+    fun sorted(ids: Collection<String>, modes: AppModes, byLabel: Comparator<String>): List<String> =
+        ids.sortedWith(compareBy<String> { it !in modes.allowed }
+            .thenBy { rank[it] ?: Int.MAX_VALUE }
+            .then(byLabel)
+            .thenBy { it })
+}
 
 internal const val IMPORTANT_PULSES = 10
 internal const val PULSE_GAP_MS = 700

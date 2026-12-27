@@ -27,9 +27,14 @@ internal object Preferences {
         AppModes(it.getStringSet("allowed_apps", emptySet()).orEmpty(),
             it.getStringSet("important_apps", emptySet()).orEmpty())
     }
-    fun setModes(context: Context, modes: AppModes) {
+    fun appOrder(context: Context) = AppOrder(
+        store(context).getString("activation_order", null).orEmpty().split(',').filter { it.isNotEmpty() }
+    )
+    fun setModes(context: Context, modes: AppModes, activated: String? = null) {
         store(context).edit().putStringSet("allowed_apps", modes.allowed)
-            .putStringSet("important_apps", modes.important).apply()
+            .putStringSet("important_apps", modes.important)
+            .putString("activation_order", appOrder(context).updated(modes, activated).joinToString(","))
+            .apply()
     }
     fun hasAccess(context: Context) = context.getSystemService(NotificationManager::class.java)
         .isNotificationListenerAccessGranted(ComponentName(context, RelayListener::class.java))

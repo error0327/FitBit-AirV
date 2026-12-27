@@ -25,6 +25,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".BackgroundSettingsActivity" android:exported="false" />
+        <activity android:name=".ActiveAppsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <service android:name=".RelayService" android:exported="false"
             android:foregroundServiceType="connectedDevice" />
         <receiver android:name=".RelayStartupReceiver" android:exported="false">

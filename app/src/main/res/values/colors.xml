@@ -10,4 +10,6 @@
     <color name="vib_cyan">#5BE5F3</color>
     <color name="vib_amber">#FFCA71</color>
     <color name="vib_amber_field">#3D3429</color>
+    <color name="vib_cyan_field">#153E48</color>
+    <color name="vib_well">#15181D</color>
 </resources>

@@ -14,13 +14,13 @@ FitBit AirV is an independent Android companion for the screenless Fitbit Air. C
     <th>Set up background alerts</th>
   </tr>
   <tr>
-    <td><img src="docs/images/allowlist.png" alt="FitBit AirV with the main relay switch, test vibration button, and per-app allowlist" width="230"></td>
+    <td><img src="docs/images/allowlist.png" alt="FitBit AirV with the main relay switch and per-app vibration settings" width="230"></td>
     <td><img src="docs/images/active-now.png" alt="Apps with current notifications and their relay settings" width="230"></td>
-    <td><img src="docs/images/background-settings.png" alt="FitBit AirV Settings with notification access, battery optimization, and About" width="230"></td>
+    <td><img src="docs/images/background-settings.png" alt="FitBit AirV Settings with vibration tests, notification access and battery optimization" width="230"></td>
   </tr>
 </table>
 
-Screenshots use an Android emulator with sample notifications.
+Screenshots show an Android emulator with personal apps and system notifications.
 
 ## Get started
 
@@ -30,13 +30,17 @@ You need Android **12L (API 32) or later**, Bluetooth, and **one Fitbit Air** al
 2. Open FitBit AirV and allow **Nearby devices**.
 3. In the setup popup or **Settings**, enable **Notification access**. If Android restricts listener access for a sideloaded app, open FitBit AirV's Android **App info** and check the overflow menu for **Allow restricted settings**.
 4. For more reliable screen-off alerts, tap **Allow background use** and review Android’s battery exemption prompt. This may increase battery use. If Settings reports restricted background use, tap **Open App info** and choose **Battery → Unrestricted** where available. **Show relay status notification** is optional.
-5. Tap **Test 1 vibration**, then use **Personal** or **Work** to choose an alert mode beside each app. Each tab has one alphabetical list. Changing a mode keeps the app in place. Both profiles keep relaying when you switch tabs. Search by name or package. **Show active notifications** shows only apps with current notifications in the selected profile. This filter leaves vibration settings unchanged.
+5. In **Settings**, tap **Test 1 vibration** to check the band. Return to **Personal** or **Work** and tap **Off**, **1×** or **10×** beside each app. Both profiles keep relaying when you switch tabs.
+
+Newly enabled apps move to the top of the list. Switching between **1×** and **10×** keeps an enabled app in place. Apps set to **Off** follow in alphabetical order. Search by name or package.
+
+**Show active notifications** opens a combined list for both profiles. Each row shows the profile and number of current notifications. Change the vibration mode for either copy independently.
 
 ## Important apps
 
 - **Off** skips alerts. New apps start here.
-- **Normal** sends one vibration. Apps selected before upgrading stay Normal in Personal.
-- **Important** requests 10 vibrations with 700 ms gaps at the band's current strength. Use **Test 10 vibrations** to try the pattern on a paired Fitbit Air and **Stop preview** to end it.
+- **1× (Normal)** sends one vibration.
+- **10× (Important)** requests 10 vibrations with 700 ms gaps at the band's current strength. In **Settings**, use **Test 10 vibrations** to try the pattern on a paired Fitbit Air and **Stop preview** to end it.
 
 Posts that overlap from the same important app and profile share one sequence. Dismiss the last notification to stop the sequence early. Changing the app to Normal or Off also stops it. Calls take priority over important alerts, which take priority over normal alerts. The band may deliver fewer than ten pulses if interrupted or unavailable.
 
@@ -46,7 +50,7 @@ AirV runs in your personal profile. Choose each **Work** copy separately, even i
 
 For incoming calls from an allowed app, the band pulses repeatedly while Android reports the call as ringing. The pulses stop when the call notification changes to an ongoing call or is removed. The repeated alert depends on how the phone or calling app reports incoming calls.
 
-The allowlist starts empty. **Allow all · 1 vibration** switches Off apps to Normal in the selected profile. Important apps keep their ten vibrations. When all apps are enabled, the button becomes **Disable all**, which turns off both Normal and Important apps in that profile. Both actions cover the full app list even when search or **Show active notifications** hides some apps. To pause alerts without losing your selections, turn off **Relay notifications**.
+The allowlist starts empty. **Allow all · 1 vibration** switches Off apps to Normal in the selected profile. Important apps keep their ten vibrations. When all apps are enabled, the button becomes **Disable all**, which turns off both Normal and Important apps in that profile. Both actions cover the full profile even during a search. To pause alerts without losing your selections, turn off **Relay notifications**.
 
 ## Background alerts
 

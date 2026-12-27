@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -16,10 +17,7 @@ class MainActivity : Activity() {
     private lateinit var ui: DarkInstrument
     private lateinit var allowedApps: AllowedAppsPanel
     private lateinit var trackerStatus: TextView
-    private lateinit var testStatus: TextView
     private lateinit var bluetooth: Button
-    private lateinit var test: Button
-    private lateinit var preview: Button
     private var setupDialog: AlertDialog? = null
     private var setupOptions: BackgroundOptions? = null
 
@@ -27,59 +25,50 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         ui = DarkInstrument(this)
         val panel = ui.column()
-        panel.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(24))
-        panel.isFocusableInTouchMode = true
-        setContentView(ui.screen(panel))
-        panel.requestFocus()
         val heading = ui.row()
-        heading.addView(ui.label(getText(R.string.app_name), 34, bold = true).apply { isAccessibilityHeading = true },
-            LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = ui.dp(8) })
-        heading.addView(ui.action("Settings") {
-            startActivity(Intent(this, BackgroundSettingsActivity::class.java))
-        }, LinearLayout.LayoutParams(-2, -2))
+        heading.addView(ui.label(getText(R.string.app_name), 23, bold = true).apply { isAccessibilityHeading = true },
+            LinearLayout.LayoutParams(0, -2, 1f))
+        heading.addView(ImageButton(this).apply {
+            setImageResource(R.drawable.ic_settings)
+            contentDescription = "Settings"
+            setBackgroundResource(android.R.drawable.list_selector_background)
+            setOnClickListener { startActivity(Intent(this@MainActivity, BackgroundSettingsActivity::class.java)) }
+        }, LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
+        panel.setPaddingRelative(ui.dp(6), ui.dp(6), 0, ui.dp(12))
         panel.addView(heading, ui.stacked())
-        panel.addView(trackerPanel(), ui.stacked(17))
-        test = ui.action(getText(R.string.test_single), outlined = true) { Pulse.send(this) }
-        preview = ui.action(getText(R.string.test_important), tint = ui.amber) { Pulse.preview(this) }
-        panel.addView(ui.row().apply {
-            addView(test, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(preview, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ui.dp(8) })
-        }, ui.stacked(14))
-        testStatus = ui.label("", 14, ui.muted).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
-        panel.addView(testStatus, ui.stacked(6))
-        allowedApps = AllowedAppsPanel(this, ui)
-        panel.addView(allowedApps.view, ui.stacked(14))
+        panel.addView(trackerPanel(), ui.stacked(5))
+        bluetooth = ui.action("Allow nearby devices") { requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 7) }
+        panel.addView(bluetooth, ui.stacked(6))
+        allowedApps = AllowedAppsPanel(this, ui, panel)
+        setContentView(ui.insetScreen(allowedApps.view))
     }
 
-    private fun trackerPanel() = ui.card().apply {
-        val device = ui.row()
+    private fun trackerPanel() = ui.row().apply {
         val picture = ImageView(this@MainActivity).apply {
             setImageResource(R.drawable.fitbit_air_status)
             scaleType = ImageView.ScaleType.FIT_CENTER
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        device.addView(picture, LinearLayout.LayoutParams(ui.dp(88), ui.dp(88)).apply { marginEnd = ui.dp(12) })
+        addView(picture, LinearLayout.LayoutParams(ui.dp(42), ui.dp(52)).apply { marginEnd = ui.dp(6) })
         val deviceDetails = ui.column()
-        deviceDetails.addView(ui.label("Fitbit Air", 27, bold = true))
-        trackerStatus = ui.label("", 15, ui.muted)
+        deviceDetails.addView(ui.label("Fitbit Air", 16, bold = true))
+        trackerStatus = ui.label("", 12, ui.muted)
         deviceDetails.addView(trackerStatus, ui.stacked(2))
-        device.addView(deviceDetails, LinearLayout.LayoutParams(0, -2, 1f))
-        addView(device, ui.stacked())
-        bluetooth = ui.action("Allow nearby devices") { requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 7) }
-        addView(bluetooth, ui.stacked(6))
-        ui.addDivider(this)
-
+        addView(deviceDetails, LinearLayout.LayoutParams(0, -2, 1f))
         addView(ui.toggle("Relay notifications", Preferences.enabled(this@MainActivity)) { value ->
             Preferences.store(this@MainActivity).edit().putBoolean("enabled", value).apply()
             RelayBackground.sync(this@MainActivity)
-        }, ui.stacked())
+        }.apply {
+            textSize = 13f
+            switchPadding = ui.dp(8)
+            maxWidth = ui.dp(180)
+        })
     }
 
     override fun onResume() {
         super.onResume()
         RelayBackground.onChange = { setupOptions?.refresh() }
         RelayBackground.sync(this)
-        Pulse.observe { showSetup() }
         allowedApps.resume()
         showSetup()
         showBackgroundSetup()
@@ -87,7 +76,6 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         RelayBackground.onChange = null
-        Pulse.observe(null)
         allowedApps.pause()
         super.onPause()
     }
@@ -137,16 +125,11 @@ class MainActivity : Activity() {
         val nearby = hasBluetooth(this)
         val paired = hasBondedAir(this)
         bluetooth.visibility = if (nearby) View.GONE else View.VISIBLE
-        test.isEnabled = paired && !Pulse.running
-        preview.isEnabled = Pulse.previewing || (paired && !Pulse.running)
-        preview.setText(if (Pulse.previewing) R.string.stop_preview else R.string.test_important)
         trackerStatus.text = when {
             paired -> "Paired"
-            !nearby -> "Nearby devices access required"
+            !nearby -> "Access required"
             else -> "Pair in Google Health"
         }
         trackerStatus.setTextColor(if (paired) ui.cyan else ui.muted)
-        testStatus.text = Pulse.status.orEmpty()
-        testStatus.visibility = if (Pulse.status == null) View.GONE else View.VISIBLE
     }
 }

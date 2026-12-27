@@ -1,12 +1,10 @@
 <resources>
     <string name="app_name">FitBit AirV</string>
-    <string name="mode_counts">%1$d Normal · %2$d Important</string>
-    <string name="app_mode">%1$s  ▾</string>
+    <string name="mode_counts">%1$d of %2$d enabled</string>
     <string name="test_single">Test 1 vibration</string>
     <string name="test_important">Test 10 vibrations</string>
     <string name="stop_preview">Stop preview</string>
     <string name="show_active_notifications">Show active notifications</string>
-    <string name="active_notifications_hint">Only show apps with current notifications. Vibration settings stay the same.</string>
     <string name="allow_all">Allow all · 1 vibration</string>
     <string name="disable_all">Disable all</string>
     <string name="allow_all_hint">All %1$s apps set to Off will switch to Normal. Important apps keep 10 vibrations.</string>

@@ -14,7 +14,9 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
+import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 
 internal class BackgroundOptions(private val activity: Activity, private val ui: DarkInstrument) {
@@ -127,6 +129,9 @@ internal class BackgroundOptions(private val activity: Activity, private val ui:
 
 class BackgroundSettingsActivity : Activity() {
     private lateinit var options: BackgroundOptions
+    private lateinit var test: Button
+    private lateinit var preview: Button
+    private lateinit var testStatus: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -137,6 +142,17 @@ class BackgroundSettingsActivity : Activity() {
             LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = ui.dp(8) })
         heading.addView(ui.action("Back") { finish() }, LinearLayout.LayoutParams(-2, -2))
         panel.addView(heading, ui.stacked())
+        test = ui.action(getText(R.string.test_single), outlined = true) { Pulse.send(this) }
+        preview = ui.action(getText(R.string.test_important), tint = ui.amber) { Pulse.preview(this) }
+        testStatus = ui.label("", 14, ui.muted).apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        panel.addView(ui.card().apply {
+            addView(ui.label("Vibration tests", 18, bold = true).apply { isAccessibilityHeading = true })
+            addView(test, ui.stacked(10))
+            addView(preview, ui.stacked(8))
+            addView(testStatus, ui.stacked(8))
+        }, ui.stacked(16))
         options = BackgroundOptions(this, ui)
         val card = ui.card().apply { addView(options.view, ui.stacked()) }
         panel.addView(card, ui.stacked(16))
@@ -151,12 +167,15 @@ class BackgroundSettingsActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        Pulse.observe(::refreshTests)
+        refreshTests()
         RelayBackground.onChange = options::refresh
         RelayBackground.sync(this)
         options.refresh()
     }
 
     override fun onPause() {
+        Pulse.observe(null)
         RelayBackground.onChange = null
         super.onPause()
     }
@@ -165,6 +184,21 @@ class BackgroundSettingsActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         RelayBackground.sync(this)
         options.refresh()
+        refreshTests()
+    }
+
+    private fun refreshTests() {
+        val paired = hasBondedAir(this)
+        test.isEnabled = paired && !Pulse.running
+        preview.isEnabled = Pulse.previewing || (paired && !Pulse.running)
+        preview.setText(if (Pulse.previewing) R.string.stop_preview else R.string.test_important)
+        testStatus.text = when {
+            Pulse.running -> Pulse.status
+            !hasBluetooth(this) -> "Allow nearby devices to test vibrations."
+            !paired -> "Pair your Fitbit Air in Google Health to test vibrations."
+            else -> Pulse.status
+        }
+        testStatus.visibility = if (testStatus.text.isNullOrEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun openProjectPage() {

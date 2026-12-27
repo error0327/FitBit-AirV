@@ -44,17 +44,37 @@ class AlertModesTest {
         assertNull(legacy.bulkChange(ProfileTab.WORK, setOf(personal)))
     }
 
-    @Test fun tabsSeparateInstalledSavedAndActiveCopiesWithoutChangingTheRelay() {
+    @Test fun tabsSeparateInstalledAndSavedCopiesAndActiveViewCombinesBoth() {
         val modes = legacy.withMode(work, AlertMode.IMPORTANT)
         val installed = setOf("camera", "11:camera")
         val active = setOf(personal, work)
-        assertEquals(setOf("camera", personal), ProfileTab.PERSONAL.sources(installed, modes, null).toSet())
-        assertEquals(setOf("11:camera", work), ProfileTab.WORK.sources(installed, modes, null).toSet())
-        assertEquals(listOf(personal), ProfileTab.PERSONAL.sources(installed, modes, active))
-        assertEquals(listOf(work), ProfileTab.WORK.sources(installed, modes, active))
-        assertTrue(ProfileTab.WORK.sources(installed, modes, setOf(personal)).isEmpty())
+        assertEquals(setOf("camera", personal), ProfileTab.PERSONAL.sources(installed, modes))
+        assertEquals(setOf("11:camera", work), ProfileTab.WORK.sources(installed, modes))
+        assertEquals(listOf(work, personal), AppOrder(listOf(work)).sorted(active, modes, naturalOrder()))
         assertEquals(AlertMode.NORMAL, modes[personal])
         assertEquals(AlertMode.IMPORTANT, modes[work])
+    }
+
+    @Test fun newlyEnabledFirstAndChangingStrengthKeepsPosition() {
+        val ids = listOf("camera", "chat", personal, "alarm", work)
+        val initial = legacy.withMode(work, AlertMode.IMPORTANT)
+        val order = AppOrder(emptyList())
+        assertEquals(listOf(work, personal, "alarm", "camera", "chat"), order.sorted(ids, initial, naturalOrder()))
+        val on = initial.withMode("chat", AlertMode.NORMAL)
+        val recent = AppOrder(order.updated(on, "chat"))
+        val stronger = on.withMode(personal, AlertMode.IMPORTANT)
+        assertEquals(listOf("chat", work, personal, "alarm", "camera"), recent.sorted(ids, stronger, naturalOrder()))
+        val disabled = stronger.withMode("chat", AlertMode.OFF)
+        assertTrue(recent.updated(disabled, null).isEmpty())
+        assertEquals(listOf(work, personal, "alarm", "camera", "chat"),
+            AppOrder(recent.updated(disabled, null)).sorted(ids, disabled, naturalOrder()))
+    }
+
+    @Test fun disableAllOnlyClearsTheSelectedProfilesOrder() {
+        val both = legacy.withMode(work, AlertMode.IMPORTANT)
+        val order = AppOrder(listOf(personal, work))
+        val disabled = requireNotNull(both.bulkChange(ProfileTab.PERSONAL, setOf(personal))).modes
+        assertEquals(listOf(work), order.updated(disabled, null))
     }
 
     @Test fun separateNormalAppsBothGetATurnAfterAnImportantSequence() {
