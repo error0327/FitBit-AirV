@@ -69,6 +69,12 @@ internal class DarkInstrument(private val context: Context) {
             minWidth = 0
             letterSpacing = 0.01f
             setPadding(dp(12), dp(8), dp(12), dp(8))
+            styleAction(this, tint, outlined)
+            setOnClickListener { handler() }
+        }
+
+    fun styleAction(button: Button, tint: Int, outlined: Boolean = false) =
+        with(button) {
             setTextColor(states(tint, tint, disabled))
             val background = when {
                 outlined -> Color.TRANSPARENT
@@ -80,7 +86,6 @@ internal class DarkInstrument(private val context: Context) {
                 addState(intArrayOf(), shape(background, 12, cyan.takeIf { outlined }))
             }
             this.background = RippleDrawable(ColorStateList.valueOf(0x225BE5F3), base, shape(Color.WHITE, 12))
-            setOnClickListener { handler() }
         }
 
     fun tab(title: String, handler: () -> Unit) = action(title, handler = handler).apply {

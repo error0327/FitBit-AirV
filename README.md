@@ -30,13 +30,13 @@ You need Android **12L (API 32) or later**, Bluetooth, and **one Fitbit Air** al
 2. Open FitBit AirV and allow **Nearby devices**.
 3. In the setup popup or **Settings**, enable **Notification access**. If Android restricts listener access for a sideloaded app, open FitBit AirV's Android **App info** and check the overflow menu for **Allow restricted settings**.
 4. For more reliable screen-off alerts, tap **Allow background use** and review Android’s battery exemption prompt. This may increase battery use. If Settings reports restricted background use, tap **Open App info** and choose **Battery → Unrestricted** where available. **Show relay status notification** is optional.
-5. Tap **Send test vibration**, then use **Personal** or **Work** to choose an alert mode beside each app. Both profiles keep relaying when you switch tabs. Search by name or package. **Show active notifications** shows only apps with current notifications in the selected profile. This filter leaves vibration settings unchanged.
+5. Tap **Test 1 vibration**, then use **Personal** or **Work** to choose an alert mode beside each app. Each tab has one alphabetical list. Changing a mode keeps the app in place. Both profiles keep relaying when you switch tabs. Search by name or package. **Show active notifications** shows only apps with current notifications in the selected profile. This filter leaves vibration settings unchanged.
 
 ## Important apps
 
 - **Off** skips alerts. New apps start here.
 - **Normal** sends one vibration. Apps selected before upgrading stay Normal in Personal.
-- **Important** moves the app to the top section and requests 10 vibrations with 700 ms gaps at the band's current strength. Use **Preview** to try the pattern on a paired Fitbit Air and **Stop** to end the preview.
+- **Important** requests 10 vibrations with 700 ms gaps at the band's current strength. Use **Test 10 vibrations** to try the pattern on a paired Fitbit Air and **Stop preview** to end it.
 
 Posts that overlap from the same important app and profile share one sequence. Dismiss the last notification to stop the sequence early. Changing the app to Normal or Off also stops it. Calls take priority over important alerts, which take priority over normal alerts. The band may deliver fewer than ten pulses if interrupted or unavailable.
 
@@ -52,7 +52,7 @@ The allowlist starts empty. **Allow all · 1 vibration** switches Off apps to No
 
 With **Relay notifications**, notification access and Nearby devices enabled, AirV runs a Bluetooth foreground service. It requests a listener reconnect after a disconnect and tries to resume after a restart or app update. Turning off the relay stops the service and reconnect attempts. The listener may remain connected for **Show active notifications**.
 
-Check **Settings** for **Listener connected** and **Service running**. These indicate Android monitoring status. Use **Send test vibration** to check the separate connection to your band. If you force-stop AirV, open it again. Device-specific power restrictions and Bluetooth availability can still interrupt delivery.
+Check **Settings** for **Listener connected** and **Service running**. These indicate Android monitoring status. Use **Test 1 vibration** to check the separate connection to your band. If you force-stop AirV, open it again. Device-specific power restrictions and Bluetooth availability can still interrupt delivery.
 
 ## How it works
 

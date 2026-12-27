@@ -19,6 +19,7 @@ class MainActivity : Activity() {
     private lateinit var testStatus: TextView
     private lateinit var bluetooth: Button
     private lateinit var test: Button
+    private lateinit var preview: Button
     private var setupDialog: AlertDialog? = null
     private var setupOptions: BackgroundOptions? = null
 
@@ -38,8 +39,12 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-2, -2))
         panel.addView(heading, ui.stacked())
         panel.addView(trackerPanel(), ui.stacked(17))
-        test = ui.action("Send test vibration", outlined = true) { Pulse.send(this) }
-        panel.addView(test, ui.stacked(14))
+        test = ui.action(getText(R.string.test_single), outlined = true) { Pulse.send(this) }
+        preview = ui.action(getText(R.string.test_important), tint = ui.amber) { Pulse.preview(this) }
+        panel.addView(ui.row().apply {
+            addView(test, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(preview, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ui.dp(8) })
+        }, ui.stacked(14))
         testStatus = ui.label("", 14, ui.muted).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         panel.addView(testStatus, ui.stacked(6))
         allowedApps = AllowedAppsPanel(this, ui)
@@ -133,7 +138,8 @@ class MainActivity : Activity() {
         val paired = hasBondedAir(this)
         bluetooth.visibility = if (nearby) View.GONE else View.VISIBLE
         test.isEnabled = paired && !Pulse.running
-        allowedApps.updatePreview(paired)
+        preview.isEnabled = Pulse.previewing || (paired && !Pulse.running)
+        preview.setText(if (Pulse.previewing) R.string.stop_preview else R.string.test_important)
         trackerStatus.text = when {
             paired -> "Paired"
             !nearby -> "Nearby devices access required"
