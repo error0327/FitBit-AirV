@@ -66,11 +66,14 @@ class MainActivity : Activity() {
 
         addView(ui.toggle("Relay notifications", Preferences.enabled(this@MainActivity)) { value ->
             Preferences.store(this@MainActivity).edit().putBoolean("enabled", value).apply()
+            RelayBackground.sync(this@MainActivity)
         }, ui.stacked())
     }
 
     override fun onResume() {
         super.onResume()
+        RelayBackground.onChange = { setupOptions?.refresh() }
+        RelayBackground.sync(this)
         Pulse.observe { showSetup() }
         allowedApps.resume()
         showSetup()
@@ -78,6 +81,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        RelayBackground.onChange = null
         Pulse.observe(null)
         allowedApps.pause()
         super.onPause()
@@ -90,6 +94,8 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        RelayBackground.sync(this)
+        setupOptions?.refresh()
         showSetup()
     }
 
@@ -98,7 +104,7 @@ class MainActivity : Activity() {
             it.refresh()
             return
         }
-        if (Preferences.store(this).getBoolean("background_setup_seen", false)) return
+        if (Preferences.store(this).getBoolean("background_setup_v2_seen", false)) return
         val options = BackgroundOptions(this, ui)
         setupOptions = options
         options.refresh()
@@ -119,7 +125,7 @@ class MainActivity : Activity() {
     }
 
     private fun finishBackgroundSetup() {
-        Preferences.store(this).edit().putBoolean("background_setup_seen", true).apply()
+        Preferences.store(this).edit().putBoolean("background_setup_v2_seen", true).apply()
     }
 
     private fun showSetup() {

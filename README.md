@@ -29,12 +29,18 @@ You need Android **12L (API 32) or later**, Bluetooth, and **one Fitbit Air** al
 1. Download the signed APK from [GitHub Releases](https://github.com/error0327/FitBit-AirV/releases/latest) and open it on Android.
 2. Open FitBit AirV and allow **Nearby devices**.
 3. In the setup popup or **Settings**, enable **Notification access**. If Android restricts listener access for a sideloaded app, open FitBit AirV's Android **App info** and check the overflow menu for **Allow restricted settings**.
-4. If background alerts are delayed, tap **Open Android battery settings** in the setup popup or in **Settings**. This opens Android’s **App info** page for FitBit AirV. Open **Battery** or **Battery usage** to manage background activity.
+4. For more reliable screen-off alerts, tap **Allow background use** and review Android’s battery exemption prompt. This may increase battery use. If Settings reports restricted background use, tap **Open App info** and choose **Battery → Unrestricted** where available. **Show relay status notification** is optional.
 5. Tap **Send test vibration**, then switch on the apps you want under **Allowed apps**. Use **Active now** to review apps with current notifications and change their switches.
 
 For incoming calls from an allowed app, the band pulses repeatedly while Android reports the call as ringing. The pulses stop when the call notification changes to an ongoing call or is removed. The repeated alert depends on how the phone or calling app reports incoming calls.
 
 The allowlist starts empty. **Relay notifications** pauses automatic alerts while keeping your app choices. **Allow all** enables every app in the regular list, including apps outside the active search.
+
+## Background alerts
+
+With **Relay notifications**, notification access and Nearby devices enabled, AirV runs a Bluetooth foreground service. It requests a listener reconnect after a disconnect and tries to resume after a restart or app update. Turning off the relay stops the service and reconnect attempts. The listener may remain connected for **Active now**.
+
+Check **Settings** for **Listener connected** and **Service running**. These indicate Android monitoring status. Use **Send test vibration** to check the separate connection to your band. If you force-stop AirV, open it again. Device-specific power restrictions and Bluetooth availability can still interrupt delivery.
 
 ## How it works
 
@@ -58,7 +64,7 @@ On macOS or Linux:
 ./gradlew :app:assembleDebug :app:lintDebug
 ```
 
-The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`. If you already have a development build, record your app choices before uninstalling it and installing the separately signed public APK.
+The debug APK is at `app/build/outputs/apk/debug/FitBit AirV.apk`. If you already have a development build, record your app choices before uninstalling it and installing the separately signed public APK.
 
 ## Credits
 

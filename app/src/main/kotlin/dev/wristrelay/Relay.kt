@@ -212,6 +212,7 @@ class RelayListener : NotificationListenerService() {
         ActiveNotificationApps.connect(current
             .filter { it.packageName != packageName && !it.isGroupSummary() }
             .associate { it.key to it.packageName })
+        RelayBackground.listenerChanged(this, connected = true)
         current.filter { it.packageName != packageName && !it.isGroupSummary() }
             .forEach { Pulse.updateCall(it, this) }
     }
@@ -229,6 +230,7 @@ class RelayListener : NotificationListenerService() {
         relayPreferences.unregisterOnSharedPreferenceChangeListener(preferenceListener)
         Pulse.clearCalls()
         ActiveNotificationApps.disconnect()
+        RelayBackground.listenerChanged(this, connected = false)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {

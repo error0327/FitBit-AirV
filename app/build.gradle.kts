@@ -11,8 +11,14 @@ android {
         applicationId = "dev.wristrelay"
         minSdk = 32
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.3.8"
+        versionCode = 19
+        versionName = "0.3.9"
+    }
+
+    applicationVariants.all {
+        outputs.all {
+            (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName = "FitBit AirV.apk"
+        }
     }
 
     compileOptions {
