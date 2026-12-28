@@ -440,6 +440,7 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
                 val gapMillis = (call.argument<Int>("gapMillis") ?: 700).toLong()
                 val maxMillis = (call.argument<Int>("maxMillis") ?: 45_000).toLong()
                 val pulses = call.argument<Int>("pulses")
+                val restoreIntensity = call.argument<Boolean>("restoreIntensity") ?: true
                 when {
                     pulses != null && pulses !in 1..100 ->
                         result.error("INVALID_PULSES", "A ring is 1-100 pulses, or unbounded.", null)
@@ -451,7 +452,7 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
                         result.error("INVALID_DURATION", "A ring must last 1-300 seconds.", null)
                     else -> withBluetoothPermission(result) {
                         ringStopRequested = false
-                        startOperation(result, Operation.Ring(intensity, gapMillis, maxMillis, pulses))
+                        startOperation(result, Operation.Ring(intensity, gapMillis, maxMillis, pulses, restoreIntensity))
                     }
                 }
             }
@@ -1335,7 +1336,7 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
         var sent = false
         disposables.add(readIntensity(coap).flatMap { original ->
             val target = requested ?: original
-            val body = if (target == original) AirHapticSettings.tap(original) else AirHapticSettings.write(target)
+            val body = AirHapticSettings.singleTap(original, target)
             Single.defer { sent = true; postSettings(coap, body) }
                 .flatMap { readIntensity(coap) }
                 .onErrorResumeNext { error: Throwable ->
@@ -1382,8 +1383,8 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
      * A dropped pulse does not end the ring: the wearer would rather feel the
      * next one than have the call go quiet. [MAX_RING_DROPS_IN_A_ROW] dropped
      * in a row do, as the session is then gone. [stopRing], the duration and
-     * a lost link end it too. The wearer's strength is restored on every path
-     * that still has a link; a link lost mid-ring can leave `target` in place.
+     * a lost link end it too. When restoration is requested, a lost link
+     * mid-ring can still leave `target` in place.
      */
     private fun runRing(coap: CoapEndpoint, operation: Operation.Ring) {
         val until = SystemClock.elapsedRealtime() + operation.maxMillis
@@ -1419,15 +1420,17 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
                     else Single.timer(operation.gapMillis, TimeUnit.MILLISECONDS)
                         .flatMap { if (ringing()) pulse() else Single.just(pulses) }
                 }
-            // The last pulse left `target` behind; put the wearer's own strength
-            // back so the next notification feels as they set it.
-            val restore: Single<Boolean> = if (target == original) Single.just(true)
-                else writeIntensity(coap, original).retry(2)
+            // Notification patterns retain High, just like a single tap at High.
+            val restore: Single<Boolean> = when {
+                target == original -> Single.just(true)
+                !operation.restoreIntensity -> Single.just(false)
+                else -> writeIntensity(coap, original).retry(2)
                     .flatMap { readIntensity(coap) }
                     .map { it == original }
                     .onErrorReturnItem(false)
+            }
             pulse().flatMap { count -> restore.map { count to it } }
-                // Ended by failure: still try to restore before reporting it.
+                // Apply the same restoration policy on failure.
                 .onErrorResumeNext { error: Throwable -> restore.flatMap { Single.error<Pair<Int, Boolean>>(error) } }
         }.subscribe({ (pulses, restored) ->
             finishSessionSuccess(coap, mapOf("pulses" to pulses, "restored" to restored))
@@ -1712,6 +1715,7 @@ class FitbitAirPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
             val maxMillis: Long,
             /** Stop after this many pulses; null keeps going until stopped. */
             val pulses: Int?,
+            val restoreIntensity: Boolean,
         ) : Operation
     }
 }

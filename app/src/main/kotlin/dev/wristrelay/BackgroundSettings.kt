@@ -149,6 +149,7 @@ class BackgroundSettingsActivity : Activity() {
         }
         panel.addView(ui.card().apply {
             addView(ui.label("Vibration tests", 18, bold = true).apply { isAccessibilityHeading = true })
+            addView(ui.label("1× and 10× alerts and tests set your Fitbit to High and leave it there.", 14, ui.muted), ui.stacked(6))
             addView(test, ui.stacked(10))
             addView(preview, ui.stacked(8))
             addView(testStatus, ui.stacked(8))

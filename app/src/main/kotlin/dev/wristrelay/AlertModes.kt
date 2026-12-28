@@ -1,5 +1,6 @@
 package dev.wristrelay
 
+import dev.airpulse.fitbit_air.AirHapticSettings
 import io.flutter.plugin.common.MethodCall
 
 // A colon cannot occur in a package name. Legacy bare packages remain personal only.
@@ -69,8 +70,14 @@ internal enum class Pattern {
     NORMAL, IMPORTANT, CALL;
 
     fun command() = when (this) {
-        NORMAL -> MethodCall("tap", null)
-        IMPORTANT -> MethodCall("ring", mapOf("pulses" to IMPORTANT_PULSES, "gapMillis" to PULSE_GAP_MS))
+        NORMAL -> MethodCall("tap", mapOf("intensity" to AirHapticSettings.HIGH))
+        IMPORTANT -> MethodCall("ring", mapOf(
+            "intensity" to AirHapticSettings.HIGH,
+            "pulses" to IMPORTANT_PULSES,
+            "gapMillis" to PULSE_GAP_MS,
+            // Restoring Low would trigger another setting change and a possible extra pulse.
+            "restoreIntensity" to false,
+        ))
         CALL -> MethodCall("ring", mapOf("maxMillis" to 300_000))
     }
 }

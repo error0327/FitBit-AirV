@@ -1,5 +1,7 @@
 package dev.wristrelay
 
+import dev.airpulse.fitbit_air.AirHapticSettings
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -124,13 +126,31 @@ class AlertModesTest {
         assertTrue(modes.withMode(work, AlertMode.OFF).allowed.isEmpty())
     }
 
-    @Test fun importantUsesBoundedRingAndCallsKeepTheirOwnPattern() {
+    @Test fun normalAndImportantRequestHighWithoutAnExtraLowPulse() {
+        val normal = Pattern.NORMAL.command()
+        assertEquals("tap", normal.method)
+        assertEquals(mapOf("intensity" to 3), normal.arguments)
         val command = Pattern.IMPORTANT.command()
         assertEquals("ring", command.method)
-        assertEquals(mapOf("pulses" to 10, "gapMillis" to 700), command.arguments)
-        assertNull(command.argument<Int>("intensity"))
-        assertEquals("tap", Pattern.NORMAL.command().method)
+        assertEquals(3, command.argument<Int>("intensity"))
+        assertEquals(10, command.argument<Int>("pulses"))
+        assertEquals(700, command.argument<Int>("gapMillis"))
+        assertEquals(false, command.argument<Boolean>("restoreIntensity"))
+    }
+
+    @Test fun pulsesEndAtHighFromEitherStartingStrength() {
+        val normal = requireNotNull(Pattern.NORMAL.command().argument<Int>("intensity"))
+        val important = requireNotNull(Pattern.IMPORTANT.command().argument<Int>("intensity"))
+        val low = AirHapticSettings.write(2)
+        val high = AirHapticSettings.write(3)
+        assertArrayEquals(high, AirHapticSettings.singleTap(original = 2, target = normal))
+        assertArrayEquals(low + high, AirHapticSettings.singleTap(original = 3, target = normal))
+        assertArrayEquals(low + high, AirHapticSettings.tap(important))
+    }
+
+    @Test fun incomingCallsKeepTheirOwnPatternAndUseCurrentStrength() {
         assertEquals("ring", Pattern.CALL.command().method)
+        assertNull(Pattern.CALL.command().argument<Int>("intensity"))
         assertNull(Pattern.CALL.command().argument<Int>("pulses"))
         assertEquals(300_000, Pattern.CALL.command().argument<Int>("maxMillis"))
     }

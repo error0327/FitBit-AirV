@@ -40,7 +40,9 @@ Newly enabled apps move to the top of the list. Switching between **1×** and **
 
 - **Off** skips alerts. New apps start here.
 - **1× (Normal)** sends one vibration.
-- **10× (Important)** requests 10 vibrations with 700 ms gaps at the band's current strength. In **Settings**, use **Test 10 vibrations** to try the pattern on a paired Fitbit Air and **Stop preview** to end it.
+- **10× (Important)** requests 10 vibrations with 700 ms gaps. In **Settings**, use **Test 10 vibrations** to try the pattern on a paired Fitbit Air and **Stop preview** to end it.
+
+Both modes and their Settings tests use **High** strength and leave the Fitbit on High. Returning to Low can trigger another pulse. This setting also affects other Fitbit vibrations. If you choose Low in Google Health, the next 1× or 10× alert or test sets it back to High. Incoming calls use the band’s current strength.
 
 Posts that overlap from the same important app and profile share one sequence. Dismiss the last notification to stop the sequence early. Changing the app to Normal or Off also stops it. Calls take priority over important alerts, which take priority over normal alerts. The band may deliver fewer than ten pulses if interrupted or unavailable.
 
