@@ -7,6 +7,8 @@
 
 FitBit AirV is an independent Android companion for the screenless Fitbit Air. Choose which apps can make your band buzz while Google Health continues to handle pairing, health sync, alarms, and tracker settings.
 
+**[Version 0.4.7](https://github.com/error0327/FitBit-AirV/releases/tag/v0.4.7)** restores the relay notification after a swipe and retries the background service if it stops unexpectedly.
+
 <table align="center">
   <tr>
     <th>Choose Off, 1× or 10×</th>
@@ -20,7 +22,7 @@ FitBit AirV is an independent Android companion for the screenless Fitbit Air. C
   </tr>
 </table>
 
-FitBit AirV 0.4.6 on an Android emulator. The vibration tests become available when you pair a Fitbit Air.
+These screens show FitBit AirV on an Android emulator. The vibration tests become available when you pair a Fitbit Air.
 
 ## Get started
 
@@ -56,9 +58,14 @@ The allowlist starts empty. **Allow all · 1 vibration** switches Off apps to No
 
 ## Background alerts
 
-With **Relay notifications**, notification access and Nearby devices enabled, AirV runs a Bluetooth foreground service. Swiping away its status notification brings it back while the relay is on. To hide the notification, turn off the **Relay status** channel in Android notification settings.
+With **Relay notifications**, notification access and Nearby devices enabled, AirV runs a Bluetooth foreground service. If you swipe away the status notification, AirV posts it again while the relay is on.
 
-AirV retries a disconnected listener or missing foreground service and tries to resume after a restart or app update. Turning off the relay stops the service and reconnect attempts. The listener may remain connected for **Show active notifications**.
+<img src="docs/images/relay-status.png" alt="FitBit AirV status notification showing Listening for selected notifications" width="430">
+
+- To hide the notification and keep alerts running, turn off the **Relay status** channel in Android notification settings.
+- To pause alerts, turn off **Relay notifications** in AirV. This stops the service and reconnect attempts. The listener may remain connected for **Show active notifications**.
+
+AirV tries to reconnect if Android disconnects the notification listener. It also retries the background service if the service stops while the listener is still connected. After a restart or app update, AirV tries to resume automatically.
 
 Check **Settings** for **Listener connected** and **Service running**. These indicate Android monitoring status. Use **Test 1 vibration** to check the separate connection to your band. If you force-stop AirV, open it again. Device-specific power restrictions and Bluetooth availability can still interrupt delivery.
 
