@@ -9,18 +9,18 @@ FitBit AirV is an independent Android companion for the screenless Fitbit Air. C
 
 <table align="center">
   <tr>
-    <th>Choose apps</th>
+    <th>Choose Off, 1× or 10×</th>
+    <th>Test vibrations</th>
     <th>Review active notifications</th>
-    <th>Set up background alerts</th>
   </tr>
   <tr>
-    <td><img src="docs/images/allowlist.png" alt="FitBit AirV with the main relay switch and per-app vibration settings" width="230"></td>
-    <td><img src="docs/images/active-now.png" alt="Apps with current notifications and their relay settings" width="230"></td>
-    <td><img src="docs/images/background-settings.png" alt="FitBit AirV Settings with vibration tests, notification access and battery optimization" width="230"></td>
+    <td><a href="docs/images/allowlist.png"><img src="docs/images/allowlist.png" alt="Personal and Work tabs with Gmail set to 1×, Messaging to 10× and Camera to Off" width="230"></a></td>
+    <td><a href="docs/images/background-settings.png"><img src="docs/images/background-settings.png" alt="Settings with High strength vibration tests and notification access granted" width="230"></a></td>
+    <td><a href="docs/images/active-now.png"><img src="docs/images/active-now.png" alt="Combined Personal and Work view showing one active Android System notification in Personal" width="230"></a></td>
   </tr>
 </table>
 
-Screenshots show an Android emulator with personal apps and system notifications.
+FitBit AirV 0.4.6 on an Android emulator. The vibration tests become available when you pair a Fitbit Air.
 
 ## Get started
 
@@ -63,7 +63,7 @@ Check **Settings** for **Listener connected** and **Service running**. These ind
 ## How it works
 
 - FitBit AirV checks the source app, Android profile and basic notification flags. Notification text stays unread. The APK has no internet permission, and your allowlist stays on your phone.
-- The app sends a short pulse over the tracker’s Bluetooth connection using the intensity set on the Fitbit Air. It reads back the intensity after the write.
+- The app sends 1× and 10× alerts over Bluetooth at High strength. For a single pulse, it reads back the intensity to check the change.
 - The tracker shares its connection with Google Health. FitBit AirV waits for a quiet period and can skip an alert if the tracker is busy or unavailable. Notification bursts can be combined, and stale requests expire.
 
 Keep vibration enabled on the tracker. If a test fails while Google Health is syncing, retry once the sync finishes. The first public release was built and tested on an emulator. Phone and tracker combinations beyond the development setup are still unverified.
