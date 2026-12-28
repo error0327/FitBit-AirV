@@ -52,7 +52,7 @@ internal class BackgroundOptions(private val activity: Activity, private val ui:
         addView(ui.action("Open App info") { open(appInfo()) }, ui.stacked(6))
         addView(ui.label("Background relay", 18, bold = true).asHeading(), ui.stacked(14))
         addView(serviceStatus, ui.stacked(3))
-        addView(ui.label("While the relay is on, a Bluetooth service runs in the background. You can show a quiet status notification.", 14, ui.muted), ui.stacked(6))
+        addView(ui.label("The relay runs in the background. Its status notification returns after a swipe. To hide it, turn off the Relay status channel in Android settings.", 14, ui.muted), ui.stacked(6))
         addView(nearbyAction, ui.stacked(8))
         addView(showStatus, ui.stacked(8))
     }

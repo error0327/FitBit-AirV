@@ -17,6 +17,8 @@ import android.util.Log
 
 private const val TAG = "AirVRelay"
 private const val CHANNEL = "relay_status"
+private const val STATUS_ID = 1
+private const val STATUS_DISMISSED = "dev.wristrelay.STATUS_DISMISSED"
 
 private fun Context.canMonitor() = Preferences.enabled(this) && Preferences.hasAccess(this) && hasBluetooth(this)
 
@@ -68,11 +70,12 @@ internal object RelayBackground {
     fun scheduleRecovery(app: Context) {
         val enabled = Preferences.enabled(app)
         val access = Preferences.hasAccess(app)
+        val serviceMissing = !running && hasBluetooth(app)
         // Activity resumes and service starts must not postpone an outstanding reconnect.
-        if (retry != null && enabled && access && !connected) return
+        if (retry != null && enabled && access && (!connected || serviceMissing)) return
         retry?.let { handler.removeCallbacks(it) }
         retry = null
-        val delay = recovery.nextDelay(enabled, access, connected) ?: return
+        val delay = recovery.nextDelay(enabled, access, connected, serviceMissing) ?: return
         retry = Runnable {
             retry = null
             if (!Preferences.enabled(app) || !Preferences.hasAccess(app)) {
@@ -87,15 +90,17 @@ internal object RelayBackground {
                     Log.w(TAG, "Listener reconnect unavailable", error)
                 }
             }
-            scheduleRecovery(app)
+            // A listener can remain bound even when Android declined or stopped the service.
+            if (!running && hasBluetooth(app)) sync(app) else scheduleRecovery(app)
         }.also { handler.postDelayed(it, delay) }
     }
 }
 
 class RelayStartupReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
-            RelayBackground.sync(context)
+        when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
+            STATUS_DISMISSED -> RelayBackground.sync(context)
         }
     }
 }
@@ -112,7 +117,7 @@ class RelayService : Service() {
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Relay status", NotificationManager.IMPORTANCE_LOW)
             .apply { setShowBadge(false) })
         try {
-            startForeground(1, status(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+            startForeground(STATUS_ID, status(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         } catch (error: RuntimeException) {
             if (error !is SecurityException && error !is IllegalStateException) throw error
             Log.w(TAG, "Android declined foreground monitoring", error)
@@ -120,7 +125,10 @@ class RelayService : Service() {
             return START_NOT_STICKY
         }
         RelayBackground.updateNotification = {
-            if (manager.areNotificationsEnabled()) manager.notify(1, status())
+            if (manager.areNotificationsEnabled() &&
+                manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE) {
+                manager.notify(STATUS_ID, status())
+            }
         }
         RelayBackground.serviceChanged(true)
         RelayBackground.scheduleRecovery(applicationContext)
@@ -136,6 +144,10 @@ class RelayService : Service() {
             .setContentTitle("FitBit AirV")
             .setContentText(if (RelayBackground.connected) "Listening for selected notifications" else "Reconnecting to Android notifications…")
             .setContentIntent(open)
+            // Android 14+ allows swiping away even an ongoing foreground notification.
+            .setDeleteIntent(PendingIntent.getBroadcast(this, 0,
+                Intent(this, RelayStartupReceiver::class.java).setAction(STATUS_DISMISSED),
+                PendingIntent.FLAG_IMMUTABLE))
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .build()
@@ -144,6 +156,7 @@ class RelayService : Service() {
     override fun onDestroy() {
         RelayBackground.updateNotification = null
         RelayBackground.serviceChanged(false)
+        RelayBackground.scheduleRecovery(applicationContext)
         super.onDestroy()
     }
 }

@@ -1,11 +1,11 @@
 package dev.wristrelay
 
-/** Only retry while Android has granted access and the relay is waiting for a listener. */
+/** One backoff for the listener and the foreground service, which can drop independently. */
 internal class RelayRecovery {
     private var attempt = 0
 
-    fun nextDelay(enabled: Boolean, access: Boolean, connected: Boolean): Long? {
-        if (!enabled || !access || connected) {
+    fun nextDelay(enabled: Boolean, access: Boolean, connected: Boolean, serviceMissing: Boolean = false): Long? {
+        if (!enabled || !access || (connected && !serviceMissing)) {
             attempt = 0
             return null
         }

@@ -56,7 +56,9 @@ The allowlist starts empty. **Allow all · 1 vibration** switches Off apps to No
 
 ## Background alerts
 
-With **Relay notifications**, notification access and Nearby devices enabled, AirV runs a Bluetooth foreground service. It requests a listener reconnect after a disconnect and tries to resume after a restart or app update. Turning off the relay stops the service and reconnect attempts. The listener may remain connected for **Show active notifications**.
+With **Relay notifications**, notification access and Nearby devices enabled, AirV runs a Bluetooth foreground service. Swiping away its status notification brings it back while the relay is on. To hide the notification, turn off the **Relay status** channel in Android notification settings.
+
+AirV retries a disconnected listener or missing foreground service and tries to resume after a restart or app update. Turning off the relay stops the service and reconnect attempts. The listener may remain connected for **Show active notifications**.
 
 Check **Settings** for **Listener connected** and **Service running**. These indicate Android monitoring status. Use **Test 1 vibration** to check the separate connection to your band. If you force-stop AirV, open it again. Device-specific power restrictions and Bluetooth availability can still interrupt delivery.
 
